@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="328" height="66" viewBox="0 0 328 66" role="img" aria-labelledby="label">
+  <title id="label">Launch Fire Lab</title>
+  <defs>
+    <linearGradient id="iron" x2="0" y2="1">
+      <stop stop-color="#49413c"/><stop offset=".16" stop-color="#302925"/>
+      <stop offset=".8" stop-color="#191611"/><stop offset="1" stop-color="#0e0b0c"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".82" y2="1">
+      <stop stop-color="#fff1cb"/><stop offset=".18" stop-color="#be7733"/>
+      <stop offset=".49" stop-color="#fbc577"/><stop offset=".69" stop-color="#7c491e"/>
+      <stop offset=".92" stop-color="#f8cc8c"/><stop offset="1" stop-color="#744229"/>
+    </linearGradient>
+    <radialGradient id="ember">
+      <stop stop-color="#c75c0c"/><stop offset=".74" stop-color="#592303"/>
+      <stop offset=".93" stop-color="#391300"/><stop offset="1" stop-color="#ed841b"/>
+    </radialGradient>
+  </defs>
+  <path d="M14 2H314l12 12v38l-12 12H14L2 52V14Z" fill="url(#iron)" stroke="url(#brass)" stroke-width="2"/>
+  <path d="M16 6h296l10 10v34l-10 10H16L6 50V16Z" fill="none" stroke="#e9b468" stroke-opacity=".28"/>
+  <circle cx="38" cy="33" r="25" fill="#100b07" stroke="url(#brass)"/>
+  <circle cx="38" cy="33" r="22.5" fill="#251107" stroke="#dc973d" stroke-width="2" stroke-dasharray="1 1.65"/>
+  <circle cx="38" cy="33" r="20" fill="url(#ember)" stroke="url(#brass)"/>
+  <path d="M33 25q0-2 2-1l13 8q1.6 1 0 2l-13 8q-2 1-2-1Z" fill="#fff3cd"/>
+  <text x="169" y="41" fill="#ffe5b6" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="23" text-anchor="middle">Launch Fire Lab</text>
+  <path d="m282 41 16-16m-16 0h16v16" stroke="#ffc275" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

@@ -1,0 +1,46 @@
+{
+  "name": "fireyjs",
+  "version": "0.2.0",
+  "description": "Procedural fire, embers, smoke, burn fronts, molten surfaces and thermal materials for Three.js and FeldenEngine.",
+  "license": "MIT",
+  "type": "module",
+  "repository": { "type": "git", "url": "git+https://github.com/maxliebscher/FireyJS.git" },
+  "homepage": "https://maxliebscher.github.io/FireyJS/",
+  "sideEffects": false,
+  "keywords": ["three", "threejs", "fire", "smoke", "lava", "webgpu", "webgl2", "feldenengine"],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./fire": "./src/fire.js",
+    "./fixtures": "./src/fixtures.js",
+    "./thermal": "./src/thermal.js",
+    "./propulsion": "./src/propulsion.js",
+    "./area": "./src/area.js",
+    "./metalwork": "./src/metalwork.js",
+    "./spread": "./src/spread.js",
+    "./volcanic": "./src/volcanic.js",
+    "./sound": "./src/sound.js",
+    "./host": "./src/host.js"
+  },
+  "files": ["src", "docs/*.md", "LICENSE", "README.md"],
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base ./",
+    "build:pages": "npm run build && npm run test:package && node tools/pages.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "start": "node tools/serve.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node tools/browser.mjs",
+    "test:webgpu": "node tools/browser.mjs --gpu",
+    "test:package": "node tools/package.mjs",
+    "gallery": "node tools/gallery.mjs",
+    "film": "node tools/film.mjs",
+    "bundle": "npm run test:package && node tools/bundle.mjs"
+  },
+  "peerDependencies": { "three": ">=0.185.1 <0.188" },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "three": "0.185.1",
+    "vite": "8.2.2"
+  }
+}

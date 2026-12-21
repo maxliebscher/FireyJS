@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test-results/
+promo/FireyJS-Motion-AB.mp4
+releases/
+*.tgz
+*.log
+.vite/
