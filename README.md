@@ -185,6 +185,8 @@ function removeBowl() {
 
 For a flame without the bowl, [run a single emitter](https://maxliebscher.github.io/FireyJS/examples/minimal.html) and read [examples/minimal.js](examples/minimal.js). Use `createThruster({ renderer, preset: 'methalox', hardware: false })` for an existing engine model.
 
+For smoke without a fire, `fireyjs/chimney` serves whole roofscapes and `fireyjs/stack` draws the long plumes of ships and factories.
+
 The [API guide](docs/rendering.md) covers the render loop, optional depth clipping, thermal history, spreading fire, stereo audio and the FeldenEngine adapter. The [rendering notes](docs/design.md) explain how the fire moves, how ash meets the terrain and where the models simplify the physics.
 
 ## Development

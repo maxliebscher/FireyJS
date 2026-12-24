@@ -98,11 +98,40 @@ const displayOutput=`
   }
 `
 
-export async function makeMaterial({ renderer, name, uniforms, field, fuel, sceneDepth, nozzle=false, display=false, body, glVertex, nodeVertex, options = {} }) {
+// Depth of a point in front of the eye, in whatever buffer the host uses.
+const glEyeDepth=`
+#ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+  uniform float logDepthBufFC;
+#endif
+  uniform mat4 projectionMatrix;
+  void writeEyeDepth(float z){
+    vec4 clip=projectionMatrix*vec4(0.,0.,-z,1.);
+    float depth=clip.z/clip.w;
+    #ifndef USE_REVERSED_DEPTH_BUFFER
+      depth=.5*depth+.5;
+    #endif
+    #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+      if(isOrthographic==false)depth=log2(1.+z)*logDepthBufFC*.5;
+    #endif
+    gl_FragDepth=clamp(depth,0.,1.);
+  }
+`
+function eyeDepth({viewZToLogarithmicDepth,cameraNear,cameraFar,cameraProjectionMatrix,vec4},renderer,z){
+  if(renderer.logarithmicDepthBuffer)return viewZToLogarithmicDepth(z,cameraNear,cameraFar)
+  const clip=cameraProjectionMatrix.mul(vec4(0,0,z,1)),depth=clip.z.div(clip.w)
+  const half=!renderer.backend?.isWebGPUBackend&&!renderer.reversedDepthBuffer
+  return (half?depth.mul(.5).add(.5):depth).clamp(0,1)
+}
+
+// A marching kernel returns light amounts, coverage and the eye depth of
+// what it found. march.body colours that sum from the uniforms in march.keys.
+// The depth lets opaque parts cover the volume without a depth texture.
+export async function makeMaterial({ renderer, name, uniforms, field, fuel, sceneDepth, nozzle=false, display=false, march, body, glVertex, nodeVertex, options = {} }) {
   const keys = Object.keys(uniforms)
   const inputsForKernel={...uniforms}
   if(nozzle)inputsForKernel.fyNozzle=null
-  if(sceneDepth)inputsForKernel.fyDepth=null
+  if(sceneDepth||march)inputsForKernel.fyDepth=null
+  const paint=native=>fragmentKernel(name+'Colour',march.body,Object.fromEntries(march.keys.map(k=>[k,null])),null,native)
   const dimension = field && (field.isData3DTexture ? '3D' : '2D')
   const base = { name, transparent: true, depthWrite: false, side: DoubleSide, fog: false, ...options }
   let material
@@ -115,9 +144,9 @@ export async function makeMaterial({ renderer, name, uniforms, field, fuel, scen
     const { point, detail, position, clip, viewDepth } = nodeVertex(tsl, inputs)
     const args = [tsl.varying(point), tsl.varying(detail), ...Object.values(inputs)]
     if(nozzle)args.push(tsl.varying(tsl.attribute('fyLean','vec4')))
-    if(sceneDepth){
-      const sample=tsl.textureLoad(sceneDepth,tsl.screenCoordinate.xy,0).r
-      args.push(tsl.vec4(sample,viewDepth?tsl.varying(viewDepth):tsl.positionView.z.negate(),0,0))
+    if(sceneDepth||march){
+      const sample=sceneDepth?tsl.textureLoad(sceneDepth,tsl.screenCoordinate.xy,0).r:1
+      args.push(tsl.vec4(sample,viewDepth?tsl.varying(viewDepth):tsl.positionView.z.negate(),march?tsl.screenCoordinate.xy:tsl.vec2(0)))
     }
     if (field) {
       const map = dimension === '3D' ? tsl.texture3D(field) : tsl.texture(field)
@@ -133,7 +162,14 @@ export async function makeMaterial({ renderer, name, uniforms, field, fuel, scen
     }
     if (position) material.positionNode = position
     if (clip) material.vertexNode = clip
-    material.fragmentNode = (native ? tsl.wgslFn : tsl.glslFn)(code)(...args)
+    const shade=native ? tsl.wgslFn : tsl.glslFn
+    let result=shade(code)(...args)
+    if(march){
+      result=result.toVar()
+      if(!sceneDepth)material.depthNode=eyeDepth(tsl,renderer,result.w.negate())
+      result=shade(paint(native))(result,result,...march.keys.map(k=>inputs[k]))
+    }
+    material.fragmentNode = result
     Object.assign(material, base)
   } else {
     const header = keys.map(k => 'uniform vec4 ' + k + ';').join('\n') + '\nvarying vec4 vLocal, vDetail;\n'+(nozzle?'varying vec4 vNozzle;\n':'')
@@ -142,18 +178,19 @@ export async function makeMaterial({ renderer, name, uniforms, field, fuel, scen
     const refs = Object.fromEntries(keys.map(k => [k, { value: uniforms[k] }]))
     if(display)refs.fyLayers={value:0}
     if(nozzle)args.push('vNozzle')
-    if(sceneDepth){
-      refs.fyOccluders={value:sceneDepth}
-      args.push('vec4(texelFetch(fyOccluders,ivec2(gl_FragCoord.xy),0).r,vEyeZ,0.,0.)')
-    }
+    if(sceneDepth)refs.fyOccluders={value:sceneDepth}
+    if(sceneDepth||march)args.push(`vec4(${sceneDepth?'texelFetch(fyOccluders,ivec2(gl_FragCoord.xy),0).r':'1.'},vEyeZ,${march?'gl_FragCoord.xy':'0.,0.'})`)
     if (field) { refs.fyField = { value: field }; args.push('fyField') }
     if(fuel){refs.fyFuel={value:fuel};args.push('fyFuel')}
     material = new ShaderMaterial({
       ...base, uniforms: refs,
-      vertexShader: header + (sceneDepth ? 'varying float vEyeZ;\n' : '') + glVertex,
-      fragmentShader: header + (display?'uniform float fyLayers;\n':'') + (sceneDepth ? 'varying float vEyeZ; uniform highp sampler2D fyOccluders;\n' : '') + (field ? 'uniform highp sampler' + dimension + ' fyField;\n' : '') +
+      vertexShader: header + (sceneDepth||march ? 'varying float vEyeZ;\n' : '') + glVertex,
+      fragmentShader: header + (display?'uniform float fyLayers;\n':'') + (sceneDepth||march ? 'varying float vEyeZ;\n' : '') + (sceneDepth ? 'uniform highp sampler2D fyOccluders;\n' : '') + (field ? 'uniform highp sampler' + dimension + ' fyField;\n' : '') +
         (fuel ? 'uniform highp sampler3D fyFuel;\n' : '') + code +
+        (march ? '\n' + paint(false) + (sceneDepth ? '' : glEyeDepth) : '') +
         '\nvoid main(){\n gl_FragColor = ' + name + '(' + args + ');\n' +
+        (march ? (sceneDepth ? '' : 'writeEyeDepth(gl_FragColor.w);\n') +
+          'gl_FragColor = ' + name + 'Colour(' + ['gl_FragColor','gl_FragColor',...march.keys] + ');\n' : '') +
         (display?displayOutput:'#include <tonemapping_fragment>\n#include <colorspace_fragment>\n')+'}'
     })
   }
