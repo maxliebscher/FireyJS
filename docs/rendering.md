@@ -70,6 +70,21 @@ With this input the shader integrates from the volume entry to the nearer of the
 
 `createFireFixture({ renderer, preset, burnRate, repeat })` includes the hardware, a local `mount` and the child `fire`. The 17 presets are `campfire`, `embers`, `brazier`, `barrel`, `torch`, `sconce`, `stove`, `spark`, `match`, `lighter`, `candle`, `lamp`, `gas`, `balloon`, `wall`, `dragon` and `magic`. The default `burnRate: 0` holds the fuel for continuous use. Set it between 0 and 40, with 1 advancing one second of thermal time per second. Match, candle, campfire, embers, bowl, barrel and stove expose `state.thermal`. Inspect `state.fuel` and `state.glow` as the wick or timber recedes. On log beds `state.settled` counts the supports that have given way, from 0 to 2. Compare the count on successive forward updates for a contact cue. Relighting exhausted fuel starts a new charge. The lab opts into `repeat` for ignition sparks, balloon pulses and dragon breath.
 
+### Chimney smoke
+
+```js
+import { createChimneySmoke } from 'fireyjs/chimney'
+
+const smoke = await createChimneySmoke({
+  renderer, wind: [0.8, 0, 0.3],
+  flues: [{ position: [2, 11.3, 0], width: 0.45, strength: 0.7 }]
+})
+scene.add(smoke.object)
+smoke.update(elapsedSeconds, camera)
+```
+
+For houses whose hearth stays out of sight. `position` is the mouth of the flue in metres, `width` its clear width and `strength` the amount of smoke in 0–4. All flues share one draw with `puffs` quads each, 30 by default. Pass the camera to draw the farthest plume first. `rise` is the speed at the outlet and `life` the seconds until a puff has thinned out. `set({ wind, density, tint })` changes the air and the smoke while it runs. `update` accepts any second in any order and gives the same picture for the same one. The smoke is not lit by the scene, so darken `tint` at dusk. `sceneDepth` with `softDistance` softens the contact with roofs as described above. Try [examples/chimney.html](https://github.com/maxliebscher/FireyJS/blob/main/examples/chimney.html).
+
 ### Propulsion
 
 ```js
