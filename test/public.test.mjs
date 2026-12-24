@@ -7,7 +7,7 @@ import { acquireFlow } from '../src/field.js'
 const near=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol, a+' ≠ '+b)
 
 test('public entry points are side-effect-free ES modules sharing the same exports', async()=>{
-  for(const name of ['fire','fixtures','propulsion','spread','area','thermal','metalwork','volcanic','sound','host']){
+  for(const name of ['fire','fixtures','propulsion','spread','area','chimney','thermal','metalwork','volcanic','sound','host']){
     for(const [key,value] of Object.entries(await import('fireyjs/'+name))){
       assert.equal(fx[key],value,key)
     }

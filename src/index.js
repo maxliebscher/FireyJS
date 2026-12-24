@@ -4,6 +4,7 @@ export { createFire, fireDebug, firePresets, palettes, qualities } from './fire.
 export { createFireFixture, fixtureNames } from './fixtures.js'
 export { createThruster, thrusterNames } from './propulsion.js'
 export { createFireArea } from './area.js'
+export { createChimneySmoke } from './chimney.js'
 export { createFireFront } from './spread.js'
 export { createMetalwork, metalworkNames } from './metalwork.js'
 export { createLava, createAshFlow } from './volcanic.js'
