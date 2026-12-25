@@ -4,7 +4,7 @@ import { clamp, mix, random } from './math.js'
 // Bake a tile of overlapping turbulent lobes and its gradient. Sampling
 // the gradient at the same moving coordinates as extinction keeps the
 // small lit crowns attached to their own edges during a camera move.
-function relief(){
+export function relief(){
   const n=64,mask=n-1,texels=n**3
   const height=new Float32Array(texels),rand=random(0xe4f6)
   const id=(x,y,z)=>(x&mask)+n*((y&mask)+n*(z&mask))

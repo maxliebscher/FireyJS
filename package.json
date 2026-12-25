@@ -14,6 +14,7 @@
     "./fire": "./src/fire.js",
     "./fixtures": "./src/fixtures.js",
     "./chimney": "./src/chimney.js",
+    "./stack": "./src/stack.js",
     "./thermal": "./src/thermal.js",
     "./propulsion": "./src/propulsion.js",
     "./area": "./src/area.js",

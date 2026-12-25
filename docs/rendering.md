@@ -8,6 +8,7 @@ All public factories are named ES module exports. The table lists the smaller im
 | `fireyjs/fixtures` | `createFireFixture`, `fixtureNames` |
 | `fireyjs/propulsion` | `createThruster`, `thrusterNames` |
 | `fireyjs/spread` · `fireyjs/area` | `createFireFront` · `createFireArea` |
+| `fireyjs/chimney` · `fireyjs/stack` | `createChimneySmoke` · `createStackPlume`, `stackKinds` |
 | `fireyjs/thermal` | `createThermalBody`, `createThermalStrip`, `sampleThermalColor`, `sampleThermalStateColor` |
 | `fireyjs/metalwork` | `createMetalwork`, `metalworkNames` |
 | `fireyjs/volcanic` | `createLava`, `createAshFlow` |
@@ -84,6 +85,43 @@ smoke.update(elapsedSeconds, camera)
 ```
 
 For houses whose hearth stays out of sight. `position` is the mouth of the flue in metres, `width` its clear width and `strength` the amount of smoke in 0–4. All flues share one draw with `puffs` quads each, 30 by default. Pass the camera to draw the farthest plume first. `rise` is the speed at the outlet and `life` the seconds until a puff has thinned out. `set({ wind, density, tint })` changes the air and the smoke while it runs. `update` accepts any second in any order and gives the same picture for the same one. The smoke is not lit by the scene, so darken `tint` at dusk. `sceneDepth` with `softDistance` softens the contact with roofs as described above. Try [examples/chimney.html](https://github.com/maxliebscher/FireyJS/blob/main/examples/chimney.html).
+
+### Stack plumes
+
+```js
+import { createStackPlume } from 'fireyjs/stack'
+
+const plume = await createStackPlume({
+  renderer, kind: 'coal', wind: [11, 0, 1],
+  stacks: [
+    { position: [0, 47, 0], width: 7.5, depth: 6 },
+    { position: [31, 47, 0], width: 7.5, depth: 6, strength: 0.4 }
+  ],
+  sun: sunLight.position.toArray(), sunColor: sunLight.color, sunIntensity: sunLight.intensity,
+  skyColor: sky.color, groundColor: sky.groundColor, skyIntensity: sky.intensity
+})
+scene.add(plume.object)
+plume.update(elapsedSeconds, camera)
+```
+
+For funnels of ships, factory chimneys and locomotives. The smoke is a marched volume, several hundred metres long in a fresh wind. Use `createChimneySmoke` for roofs full of small flues.
+
+| Option | Meaning |
+|---|---|
+| `stacks` | `position` is the centre of the mouth in metres. `width` and `depth` are the full axes of the oval, `heading` turns the wide axis about Y in radians, from +X towards +Z. `strength` in 0–4 scales the output of one stack. |
+| `kind` | `coal`, `oil` or `steam`. Sets the colour, opacity, light scattering and outlet speed. Steam clears after some seconds, soot only thins out. |
+| `wind` | `[x, y, z]` in metres per second in the space of `object`. On a moving vehicle this is the air relative to the vehicle, so a ship at 11 m/s in calm air has 11 m/s from ahead. |
+| `density` | 0–4. At 1 the mouth is opaque, whatever its size. |
+| `exit`, `rise` | Speed at the mouth in m/s and a factor for how far the plume climbs. |
+| `life` | Seconds until the smoke has gone, 45 by default. Times the wind speed this is the length. |
+| `tint` | Reflectance of the smoke. |
+| `sun`, `sunColor`, `sunIntensity` | Direction towards the sun in world space and its light in Three.js units. |
+| `skyColor`, `groundColor`, `skyIntensity` | The same for a hemisphere light. |
+| `quality` | `preview`, `balanced` or `high`. Fixed at construction, like `stacks`, `kind`, `seed` and `sceneDepth`. |
+
+`set` accepts all other options. `update` takes any second in any order and gives the same picture for the same one. All stacks share one draw. The camera argument draws the farthest plume first. A new wind bends the whole plume at once, including smoke that is already on its way, so ease larger changes. Attach `object` to a node that follows the course of a ship and leaves out roll and pitch, or the far end will swing with every wave.
+
+Without a depth texture each pixel of the plume is compared with the scene at its mean depth. That is enough for hulls, masts and buildings beside the smoke. Solid parts that stand inside it get a hard edge there. `sceneDepth` ends the march at the surface instead. Render it at the size of the canvas as described above. The shader cost follows the area on screen, so choose `preview` when a camera flies through the smoke. The plume ignores `scene.fog` and casts no shadow. Try [examples/stack.html](https://github.com/maxliebscher/FireyJS/blob/main/examples/stack.html).
 
 ### Propulsion
 
