@@ -94,10 +94,10 @@ export function coupe({mesh,box,obstacles,ignite,sources}){
         const a=j*Math.PI/5
         box(x+.025*Math.cos(a),.079+.025*Math.sin(a),z+.019*s,.042,.005,.004,0x939597).rotation.z=a+.18
       }
-      ignite(x,.098,.5+s*.173,.05,.54)
+      ignite(x,.098,.5+s*.187,.06,.9)
     }
-    sources.push({center:[.51,.021,.5+s*.144],half:[.094,.011,.028],power:.23,jet:[0,s*.14]})
-    ignite(.88,.057,.5+s*.121,.051,.58)
+    sources.push({center:[.55,.023,.5+s*.159],half:[.09,.014,.028],power:.49,jet:[0,s*.14]})
+    ignite(.873,.078,.5+s*.13,.071,.96)
     box(.818,.2,.5+s*.103,.016,.095,.009,trim).rotation.z=-.23
     box(.83,.249,.5+s*.194,.074,.025,.005,trim).rotation.z=.13
     box(.5,.001,.5+s*.35,3,.001,.012,0x938e7e)
@@ -115,8 +115,8 @@ export function coupe({mesh,box,obstacles,ignite,sources}){
     box(.897,.117,.5+s*(.067+i*.025),.005,.012,.018,0x850d04).material.emissive.set(0xce1305)
   for(let i=-5;i<=5;i++)box(.89,.042,.5+.023*i,.045,.02,.004,trim)
   ignite(.469,.182,.5,.108)
-  ignite(.616,.207,.554,.105)
-  ignite(.608,.21,.428,.1)
+  ignite(.616,.207,.578,.119)
+  ignite(.608,.21,.428,.11)
   for(let i=0;i<3;i++)box(.5,.13+i*.038,.018,5,.036,.018,0x72737b).rotation.x=(i===1?1:-1)*.43
   for(let i=-5;i<7;i++)box(.3*i,.105,-.003,.026,.21,.03,0x474440)
 }
@@ -194,9 +194,9 @@ export function cottage({box,obstacles,sources}){
   // roof voxels turn the horizontal momentum around the two overhangs.
   for(const [x,lo,hi] of openings){
     sources.push({center:[x,lo+.46*(hi-lo),.64],half:[.04,.36*(hi-lo),.042],
-      power:x===.5?.96:.77,jet:[(x-.5)*1.3,lo>.2?.76:1]})
+      power:x===.5?.96:.77,jet:[(.5-x)*.88,lo>.2?.72:1]})
   }
-  sources.push({center:[.274,.307,.404],half:[.042,.05,.04],power:.16,smoke:.93,jet:[-.88,0]})
+  sources.push({center:[.253,.307,.404],half:[.042,.05,.04],power:.047,smoke:.93,jet:[-.88,0]})
   for(const s of [-1,1]){
     const roof=box(.5,.476,.5+s*.114,.66,.022,.286,0x29272b)
     roof.rotation.x=s*.61
@@ -244,8 +244,8 @@ function spray(){
     const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius
     const y=.42-.93*radius*radius+.67*randDust(i+93)
     const a=angle+randDust(i+17)*2.1
-    const dx=Math.cos(a)*.44,dz=Math.sin(a)*.44
-    const rise=.7*randDust(i+41)-.26
+    const dx=Math.cos(a)*.32,dz=Math.sin(a)*.32
+    const rise=.51*randDust(i+41)-.19
     const j=vertices.length/3
     vertices.push(x-dx,y-rise,z-dz,x+dz*.73,y+.17,z-dx*.73,
       x+dx,y+rise,z+dz,x-dz*.73,y-.13,z+dx*.73)
@@ -264,15 +264,15 @@ export function grove({scene,mesh,rand}){
   const o=new T.Object3D(),color=new T.Color()
   for(let i=0;i<count;i++){
     const x=rand()*7-3,z=-rand()*2.2-.15,h=.17+rand()**1.6*.81
-    mesh(new T.CylinderGeometry(.005,h*.026,h,7),0x241d1c,x,h*.5,z)
+    mesh(new T.CylinderGeometry(.003,h*.021,h,7),0x241d1c,x,h*.5,z)
     for(let k=0;k<4;k++){
       const dx=rand()-.5,dz=rand()-.5
-      const limb=mesh(new T.CylinderGeometry(.002,.011,h*.51,6),0x27201f,x+h*dx*.24,h*.65,z+h*dz*.24)
+      const limb=mesh(new T.CylinderGeometry(.001,.007,h*.51,6),0x27201f,x+h*dx*.24,h*.63,z+h*dz*.24)
       limb.rotation.set(dz,0,-dx)
       for(let j=0;j<31;j++){
         const d=rand()*.21*h,a=rand()*6.28
         const r=h*(.035+.068*rand())
-        o.position.set(x+h*.5*dx+Math.cos(a)*d,h*(.85+.24*rand())-d*.43,z+h*.5*dz+Math.sin(a)*d)
+        o.position.set(x+h*.5*dx+Math.cos(a)*d,h*(.72+.36*rand())-d*.43,z+h*.5*dz+Math.sin(a)*d)
         o.rotation.set(rand(),rand(),rand())
         o.scale.set(r,r*.85,r*1.1)
         o.updateMatrix()
@@ -286,7 +286,7 @@ export function grove({scene,mesh,rand}){
   scene.add(foliage)
   const brush=new T.InstancedMesh(foliage.geometry,foliage.material,1300)
   for(let j=0;j<brush.count;j++){
-    const x=rand()*8-3.5,h=.028+rand()**2*.134
+    const x=rand()*8-3.5,h=.023+rand()**2*.082
     o.position.set(x,h*.32,-.23-1.6*rand())
     o.scale.set(h*1.45,h*.91,h)
     o.rotation.set(rand(),rand(),rand())

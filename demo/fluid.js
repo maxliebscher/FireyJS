@@ -38,9 +38,9 @@ export async function launch(){
   moon.position.set(-2,3,-2)
   scene.add(moon)
   // A broken, distant ridge hides the far edge of the road.
-  const ridge=new T.PlaneGeometry(24,1,160,1)
+  const ridge=new T.PlaneGeometry(24,1,1280,1)
   const ridgePos=ridge.attributes.position
-  for(let i=0;i<161;i++)ridgePos.setY(i,.45+.25*Math.sin(i*.25)+.114*Math.cos(i*.83)+.044*Math.sin(i*17))
+  for(let i=0;i<=1280;i++)ridgePos.setY(i,.33+.13*Math.sin(i*.03125)+.078*Math.cos(i*.104)+.028*Math.sin(i*1.72)+.023*Math.cos(i*13.4))
   const ridgeMesh=new T.Mesh(ridge,new T.MeshBasicMaterial({color:vehicle?0x0e1726:0x142039,fog:false}))
   ridgeMesh.position.z=-4
   scene.add(ridgeMesh)
@@ -87,13 +87,13 @@ export async function launch(){
   const local=shape=>({...shape,center:[shape.center[0],shape.center[1],shape.center[2]-origin.z]})
   const fire=createFluidFire(r,{quality,origin,sources:sources.map(local),
     obstacles:obstacles.map(o=>o.isMesh?o:local(o)),spread,
-    cooling:tree?.087:id==='house'?.042:.061,wind:new T.Vector3(.028,0,0),gusts:.235})
+    cooling:tree?.087:id==='house'?.037:.055,wind:new T.Vector3(.028,0,0),gusts:.235})
   batchTrim(scene,ground)
   const view=createFluidView(r,fire,{origin})
   scene.add(fire.light)
   fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
   camera.position.set(vehicle?1.32:tree?-.24:-.145,vehicle?.365:.445,vehicle?1.82:tree?1.99:2.24)
-  camera.lookAt(.5,vehicle?.238:tree?.387:.442,.5)
+  camera.lookAt(.5,vehicle?.204:tree?.387:.442,.5)
   function resize(){
     const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
     r.setSize(w,h)

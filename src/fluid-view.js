@@ -61,7 +61,7 @@ out vec4 result;
 vec3 flame(float t){
   float k=810.+2260.*t*t;
   vec3 body=vec3(1.,2.05*exp(-4025./k),2.5*exp(-9838./k));
-  return body*t*t*2.15+vec3(.16,.18,.082)*smoothstep(.93,1.,t);
+  return body*t*t*2.92+vec3(.16,.18,.082)*smoothstep(.93,1.,t);
 }
 vec3 curl(vec3 coord){return textureLod(curlMap,coord*1.14,0.).xyz*2.-1.;}
 void main(){
@@ -95,9 +95,9 @@ void main(){
     float heat=g.x*temperatureScale;
     float hot=clamp((heat-.31)*.92,0.,1.);
     float sheetHeat=1.-smoothstep(.035,.21,abs(heat-.94));
-    float soot=g.z*(1.-hot)*(.8+.6*g.z);
+    float soot=g.z*(1.-hot)*smoothstep(.015,.16,g.z)*(.8+.6*g.z);
     vec3 l=field(illumination,q).xyz;
-    vec3 scatter=vec3(.022,.023,.029)*l.y+vec3(.095,.011,.002)*l.x*(.52+.48*l.z);
+    vec3 scatter=vec3(.022,.023,.029)*l.y+vec3(.074,.009,.002)*l.x*(.25+.75*l.z);
     float density=soot*17.+hot*7.;
     float opacity=1.-exp(-density*ds*fade);
     rgb+=trans*opacity*(flame(hot)*hot*(7.+6.*sheetHeat)+scatter*soot*17.)/max(.001,density);

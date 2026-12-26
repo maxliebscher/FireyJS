@@ -24,7 +24,7 @@
   <noscript>FireyJS requires JavaScript.</noscript>
   <script type="module">
     const query=new URLSearchParams(location.search)
-    const lab=query.has('fluid')||query.has('compile')?import('./demo/fluid.js'):import('./demo/main.js')
+    const lab=query.has('fluid')||query.has('compile')||query.has('bench')?import('./demo/fluid.js'):import('./demo/main.js')
     lab.then(module=>module.launch()).catch(error=>{
       console.error(error)
       const notice=document.createElement('pre')
