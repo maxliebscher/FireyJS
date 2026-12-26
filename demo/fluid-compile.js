@@ -37,3 +37,40 @@ export function monitorPrograms(renderer,parallel){
     })
   }
 }
+
+// A timer query brackets just the batch of draws. The wall interval also
+// includes command submission and the readback fence after the final draw.
+export async function benchmark(renderer,draw,iterations=20){
+  const gl=renderer.getContext()
+  const info=gl.getExtension('WEBGL_debug_renderer_info')
+  const label=gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER)
+  const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const pixel=new Uint8Array(4)
+  const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+  draw(4)
+  sync()
+  const query=timer&&gl.createQuery()
+  if(query){
+    gl.getParameter(timer.GPU_DISJOINT_EXT)
+    gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+  }
+  const start=performance.now()
+  for(let i=0;i<iterations;i++)draw(1)
+  if(query)gl.endQuery(timer.TIME_ELAPSED_EXT)
+  sync()
+  const wall=(performance.now()-start)/iterations
+  let gpu=null
+  if(query){
+    // Query availability changes only after returning to the event loop.
+    for(let i=0;i<120;i++){
+      await new Promise(resolve=>requestAnimationFrame(resolve))
+      if(gl.isContextLost()||gl.getParameter(timer.GPU_DISJOINT_EXT))break
+      if(gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)){
+        gpu=gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6/iterations
+        break
+      }
+    }
+    gl.deleteQuery(query)
+  }
+  return {label,wall,gpu,iterations}
+}

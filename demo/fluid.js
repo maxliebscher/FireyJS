@@ -1,5 +1,5 @@
 import './lab.css'
-import {monitorPrograms} from './fluid-compile.js'
+import {benchmark,monitorPrograms} from './fluid-compile.js'
 import './fluid.css'
 import * as T from 'three'
 import {asphalt,flakes,lightRig} from './fluid-light.js'
@@ -126,15 +126,14 @@ export async function launch(){
   window.fluid={draw,fire,r,scene,camera,timings}
   document.body.dataset.ready='true'
   if(params.has('bench')){
-    const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
-    const label=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
-    const pixel=new Uint8Array(4)
-    function sync(){gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)}
-    draw(4);sync()
-    const t=performance.now()
-    for(let i=0;i<20;i++)draw(1)
-    sync()
-    nav.append(label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+((performance.now()-t)/20).toFixed(2)+' ms/frame')
+    const progress=document.createElement('span')
+    progress.textContent='Measuring…'
+    nav.append(progress)
+    await paint()
+    const {label,wall,gpu,iterations}=await benchmark(r,draw)
+    progress.textContent=label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+iterations+' frames · '+
+      wall.toFixed(2)+' ms/frame · GPU '+(gpu===null?'unmeasured':gpu.toFixed(2)+' ms/frame')
+    window.fluid.measurement={label,wall,gpu,iterations}
   }else if(!params.has('manual')){
     let last=performance.now(),paused=false
     const pause=document.createElement('button'),restart=document.createElement('button')

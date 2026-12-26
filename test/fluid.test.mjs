@@ -134,3 +134,45 @@ test('compile diagnostics poll parallel links and restore the context',async()=>
   assert.equal(gl.createProgram,createProgram)
   assert.equal(gl.linkProgram,linkProgram)
 })
+
+test('benchmark reports synchronized wall time and leaves missing GPU time unmeasured',async()=>{
+  const {benchmark}=await import('../demo/fluid-compile.js')
+  let reads=0,steps=0
+  const gl={getExtension:()=>null,getParameter:()=>'software',readPixels(){reads++}}
+  const result=await benchmark({getContext:()=>gl},n=>{steps+=n},3)
+  assert.equal(steps,7)
+  assert.equal(reads,2)
+  assert.equal(result.gpu,null)
+  assert.equal(result.label,'software')
+  assert.ok(result.wall>=0)
+})
+
+test('camera passes have explicit LOD, no nested march and alternating coordinate resets',async()=>{
+  const {createFluidFire,createFluidView}=await import('fireyjs/flow')
+  let target=null
+  const shaders=new Map(),resets=[]
+  const renderer={
+    isWebGLRenderer:true,extensions:{has:()=>true},
+    getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
+    getContext:()=>({clearBufferfv(){}}),
+    compileAsync(mesh){shaders.set(mesh.material.name,mesh.material.fragmentShader)},
+    render(mesh){
+      if(mesh.material.name==='React and correct')resets.push([...mesh.material.uniforms.refresh.value])
+    }
+  }
+  const fire=createFluidFire(renderer,{quality:'preview'})
+  const view=createFluidView(renderer,fire)
+  await Promise.all([fire.compile(),view.compile()])
+  assert.equal(target,null)
+  for(const [name,shader] of shaders)assert.doesNotMatch(shader,/\btexture\s*\(/,name)
+  assert.equal(shaders.get('March').match(/for\s*\(/g).length,1)
+  assert.match(shaders.get('March'),/i<limit/)
+  assert.match(shaders.get('Smoke lighting'),/j<=taps/)
+  fire.update(13/30)
+  assert.equal(fire.blend,1)
+  fire.update(12/30)
+  assert.equal(fire.blend,0)
+  assert.deepEqual(resets.filter(pair=>pair[0]||pair[1]),[[1,1],[0,1],[1,0]])
+  view.dispose()
+  fire.dispose()
+})
