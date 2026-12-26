@@ -119,51 +119,82 @@ export function coupe({mesh,box,obstacles,ignite}){
   for(let i=-5;i<7;i++)box(.3*i,.105,-.003,.026,.21,.03,0x474440)
 }
 
-export function cottage({scene,box,obstacles,ignite}){
+export function cottage({box,obstacles,sources}){
   const wood=0x774632,ivory=0xc6b399
-  for(let j=0;j<32;j++){
-    const plank=box(.5,.006+j*.0129,.5,.56,.0125,.368,j%3?wood:0x68422f)
-    plank.rotation.x=-.002
+  const bays=[.318,.5,.682]
+  // Use the same jambs and sills for clapboard cuts and solid cells.
+  // The door has no sill. The bottom-right and side panes stay closed.
+  const openings=[
+    [.318,.055,.17],[.5,.026,.186],
+    [.318,.25,.367],[.5,.25,.367],[.682,.25,.367]
+  ]
+  function front(x0,x1,y0,y1){
+    const w=x1-x0,h=y1-y0
+    if(w<.001)return
+    const x=(x0+x1)/2
+    obstacles.push({center:[x,(y0+y1)/2,.677],half:[w/2,h/2,.016]})
+    for(let i=0;i<32;i++){
+      const lo=Math.max(y0,i*.0129),hi=Math.min(y1,(i+1)*.0129)
+      if(hi>lo)box(x,(hi+lo)/2,.677,w,hi-lo,.014,i%3?wood:0x68422f).rotation.x=.062
+    }
   }
-  obstacles.push({center:[.5,.205,.5],half:[.28,.205,.18]})
+  for(const x of bays){
+    const left=x===bays[0]?.22:x-.091,right=x===bays[2]?.78:x+.091
+    front(left,x-.045,0,.412)
+    front(x+.045,right,0,.412)
+    let bottom=0
+    for(const [bay,lo,hi] of openings)if(x===bay){
+      front(x-.045,x+.045,bottom,lo)
+      bottom=hi
+    }
+    front(x-.045,x+.045,bottom,.412)
+  }
+  // The left gable has one open, smoking sash. All other walls are intact.
+  for(const [z0,z1,y0,y1] of [[.316,.359,0,.412],[.449,.684,0,.412],
+    [.359,.449,0,.25],[.359,.449,.367,.412]]){
+    box(.22,(y0+y1)/2,(z0+z1)/2,.025,y1-y0,z1-z0,wood,true)
+  }
+  box(.78,.206,.5,.025,.412,.368,wood,true)
+  box(.5,.206,.322,.56,.412,.022,wood,true)
+  box(.5,.204,.5,.56,.026,.326,0x231613,true)
+  box(.5,.408,.5,.56,.024,.326,0x211c1a,true)
+  box(.5,.203,.494,.52,.396,.018,0x211915)
   for(const x of [.22,.78]){
     for(const z of [.32,.68])box(x,.208,z,.019,.416,.019,ivory)
     for(let i=0;i<15;i++)box(x,.415+i*.009,.5,.014,.009,.392-i*.026,wood)
     for(const s of [-1,1])box(x,.482,.5+s*.108,.028,.016,.278,ivory).rotation.x=s*.61
     for(let i=0;i<7;i++)box(x-.012,.439+i*.007,.5,.01,.005,.067,0x282222)
   }
-  function windowAt(x,y,z,angle){
-    const group=new T.Group()
+  function frame(x,y,z,side,open,door=false){
     function part(a,b,c,w,h,d,color){
-      const o=box(a,b,c,w,h,d,color)
-      group.add(o)
-      return o
+      if(side)box(x-c,y+b,z+a,d,h,w,color)
+      else box(x+a,y+b,z+c,w,h,d,color)
     }
-    part(0,0,0,.098,.133,.009,0x251812)
-    const pane=part(0,0,.006,.081,.113,.005,0x3e1b09)
-    pane.material.emissive.set(0xff5110).multiplyScalar(.36+randDust(315*x+53*z+6*y)*.71)
-    pane.material.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-        #include <emissivemap_fragment>
-        totalEmissiveRadiance*=vec3(1.,1.4,.63)*(.33+1.66*vPaneUv.y);
-      `)
-      shader.vertexShader='varying vec2 vPaneUv;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPaneUv=uv;')
-      shader.fragmentShader='varying vec2 vPaneUv;\n'+shader.fragmentShader
-    }
+    const half=door?.08:.059
+    if(!open)part(0,0,.002,.091,2*half,.01,0x09131b)
     for(const s of [-1,1]){
-      part(s*.046,0,.011,.008,.135,.012,ivory)
-      part(0,s*.064,.012,.109,.009,.02,ivory)
-      part(0,s*.02,.011,.087,.003,.006,0x37221c)
+      part(s*.049,0,.008,.01,2*half+.017,.019,ivory)
+      part(0,s*half,.009,.108,.008,.022,ivory)
     }
-    part(0,0,.01,.004,.119,.009,0x382418)
-    part(0,-.071,.018,.114,.008,.027,ivory)
-    group.position.set(x,y,z)
-    group.rotation.y=angle
-    scene.add(group)
+    if(!door){
+      part(0,0,.012,.005,2*half,.009,0x302118)
+      part(0,.01,.013,.094,.005,.01,0x302118)
+      part(0,-half-.006,.014,.116,.008,.031,ivory)
+    }
   }
+  for(const x of bays){
+    frame(x,.106,.687,false,x!==.682,x===.5)
+    frame(x,.308,.687,false,true)
+  }
+  for(const z of [.404,.59])for(const y of [.106,.308])frame(.204,y,z,true,y>.2&&z===.404)
   box(.5,.014,.774,.464,.028,.209,wood)
-  for(const x of [.318,.5,.682])for(const y of [.11,.309])windowAt(x,y,.687,0)
-  for(const z of [.404,.59])for(const y of [.11,.309])windowAt(.212,y,z,-Math.PI/2)
+  // Jets terminate just inside the facade. The pressure projection and the
+  // roof voxels turn the horizontal momentum around the two overhangs.
+  for(const [x,lo,hi] of openings){
+    sources.push({center:[x,lo+.46*(hi-lo),.628],half:[.044,.39*(hi-lo),.039],
+      power:x===.5?.96:.77,jet:[(x-.5)*1.3,lo>.2?.76:1]})
+  }
+  sources.push({center:[.274,.307,.404],half:[.042,.05,.04],power:.16,smoke:.93,jet:[-.88,0]})
   for(const s of [-1,1]){
     const roof=box(.5,.476,.5+s*.114,.66,.022,.286,0x29272b)
     roof.rotation.x=s*.61
@@ -182,17 +213,13 @@ export function cottage({scene,box,obstacles,ignite}){
       }
     }
   }
-  box(.5,.21,.771,.479,.022,.202,wood,true).rotation.x=.12
+  const awning=box(.5,.21,.771,.479,.017,.202,wood)
+  awning.rotation.x=.12
+  obstacles.push(awning)
   box(.5,.198,.867,.483,.015,.016,ivory)
   box(.5,.01,.897,.162,.02,.052,wood)
   box(.339,.544,.444,.06,.153,.056,0x613326)
   box(.339,.619,.444,.071,.016,.068,0x402e27)
-  ignite(.417,.109,.759,.104)
-  ignite(.637,.33,.74,.132)
-  ignite(.735,.38,.698,.12)
-  ignite(.646,.484,.728,.107)
-  ignite(.16,.364,.59,.092,.18,.79)
-  ignite(.186,.375,.561,.059,.76,.14)
 }
 
 // A folded blade with a raised midrib and asymmetric tip.

@@ -17,7 +17,7 @@ export async function launch(){
   const nav=document.querySelector('nav')
   for(const key of ['vehicle','house','tree','low','medium','high','lab']){
     const level=key in fluidLevels
-    nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('compile')?'&compile':'')+(params.has('bench')?'&bench':''))+'">'+key+'</a>'
+    nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('compile')?'&compile':'')+(params.has('bench')?'&bench='+encodeURIComponent(params.get('bench')):''))+'">'+key+'</a>'
   }
   const status=document.createElement('pre')
   status.style.cssText='position:fixed;top:8px;left:8px;background:#100b09db;padding:10px;max-height:70vh;overflow:auto'
@@ -31,17 +31,17 @@ export async function launch(){
   const finishTimings=params.has('compile')?monitorPrograms(r,parallel):null
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
   const vehicle=id==='vehicle',tree=id==='tree'
-  scene.background=new T.Color(vehicle?0x142034:0x584961)
-  scene.fog=new T.FogExp2(scene.background,.32)
-  scene.add(new T.HemisphereLight(0xffe6dc,0x443353,.86))
-  const moon=new T.DirectionalLight(0xaccaff,.91)
+  scene.background=new T.Color(vehicle?0x0d1727:0x101f35)
+  scene.fog=new T.FogExp2(scene.background,.137)
+  scene.add(new T.HemisphereLight(0xbedaff,0x222531,.46))
+  const moon=new T.DirectionalLight(0xaccaff,.69)
   moon.position.set(-2,3,-2)
   scene.add(moon)
   // A broken, distant ridge hides the far edge of the road.
   const ridge=new T.PlaneGeometry(24,1,160,1)
   const ridgePos=ridge.attributes.position
   for(let i=0;i<161;i++)ridgePos.setY(i,.45+.25*Math.sin(i*.25)+.114*Math.cos(i*.83)+.044*Math.sin(i*17))
-  const ridgeMesh=new T.Mesh(ridge,new T.MeshBasicMaterial({color:vehicle?0x131c2c:0x49394c,fog:false}))
+  const ridgeMesh=new T.Mesh(ridge,new T.MeshBasicMaterial({color:vehicle?0x0e1726:0x142039,fog:false}))
   ridgeMesh.position.z=-4
   scene.add(ridgeMesh)
   let state=47
@@ -69,25 +69,31 @@ export async function launch(){
         #include <opaque_fragment>`)
     }
   }
-  const kit={scene,mesh,box,obstacles,ignite,rand}
+  const kit={scene,mesh,box,obstacles,sources,ignite,rand}
   grove(kit)
   const sky=mesh(new T.SphereGeometry(12,32,16),0,0,0,0)
   sky.material=new T.ShaderMaterial({side:T.BackSide,
     vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec3 dir; void main(){
-      gl_FragColor=vec4(mix(${vehicle?'vec3(.024,.043,.074)':'vec3(.55,.21,.115)'},${vehicle?'vec3(.002,.005,.018)':'vec3(.048,.051,.121)'},smoothstep(-.075,.26,normalize(dir).y)),1.);
+      gl_FragColor=vec4(mix(${vehicle?'vec3(.024,.043,.074)':'vec3(.055,.105,.174)'},${vehicle?'vec3(.002,.005,.018)':'vec3(.004,.011,.036)'},smoothstep(-.075,.26,normalize(dir).y)),1.);
     }`})
   let spread,animate
   if(vehicle)coupe(kit)
   else if(tree)({spread,animate}=oak(kit))
   else cottage(kit)
-  const fire=createFluidFire(r,{quality,sources,obstacles,spread,cooling:tree?.122:undefined,wind:new T.Vector3(.38,0,0)})
+  // Reserve room in front of the porch for the outflow. Mesh obstacles
+  // are already in world space, while shape coordinates are grid-local.
+  const origin=new T.Vector3(0,0,id==='house'?.19:0)
+  const local=shape=>({...shape,center:[shape.center[0],shape.center[1],shape.center[2]-origin.z]})
+  const fire=createFluidFire(r,{quality,origin,sources:sources.map(local),
+    obstacles:obstacles.map(o=>o.isMesh?o:local(o)),spread,
+    cooling:tree?.122:id==='house'?.069:.056,wind:new T.Vector3(.028,0,0),gusts:.235})
   batchTrim(scene,ground)
-  const view=createFluidView(r,fire)
+  const view=createFluidView(r,fire,{origin})
   scene.add(fire.light)
   fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
-  camera.position.set(vehicle?1.32:-.24,vehicle?.397:.445,vehicle?1.75:tree?1.91:1.98)
-  camera.lookAt(.5,vehicle?.267:tree?.365:.378,.5)
+  camera.position.set(vehicle?1.32:tree?-.24:-.145,vehicle?.365:.445,vehicle?1.82:tree?1.99:2.24)
+  camera.lookAt(.5,vehicle?.238:tree?.387:.442,.5)
   function resize(){
     const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
     r.setSize(w,h)
@@ -133,9 +139,10 @@ export async function launch(){
     const count=Number(params.get('bench'))
     const frames=Number.isInteger(count)&&count>0?Math.min(count,120):20
     const {label,wall,gpu,iterations}=await benchmark(r,draw,frames)
-    progress.textContent=label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+iterations+' frames · '+
+    const grid=[fire.n,fire.h,fire.n]
+    progress.textContent=label+' · grid '+grid.join('×')+' · '+r.domElement.width+'×'+r.domElement.height+' · '+iterations+' frames · '+
       wall.toFixed(2)+' ms/frame · GPU '+(gpu===null?'unmeasured':gpu.toFixed(2)+' ms/frame')
-    window.fluid.measurement={label,wall,gpu,iterations}
+    window.fluid.measurement={label,wall,gpu,iterations,grid}
   }else if(!params.has('manual')){
     let last=performance.now(),paused=false
     const pause=document.createElement('button'),restart=document.createElement('button')
