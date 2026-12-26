@@ -1,7 +1,7 @@
 import type { Vector3, Object3D, Mesh, Texture, WebGLRenderer, PerspectiveCamera, Scene, PointLight } from 'three'
 type XYZ = [number, number, number]
 type Shape = {center:XYZ} & ({half:XYZ} | {radius:number})
-type Source = Shape & {power?:number, smoke?:number}
+type Source = Shape & {power?:number, smoke?:number, jet?:[number,number]}
 type Quality = 'preview'|'low'|'medium'|'high'
 export const fluidLevels: Record<Quality,[number,number,number,number,number]>
 interface Clock {
@@ -43,7 +43,7 @@ interface Ignition {
 }
 export function createIgnition(mesh:Object3D,samples:Array<{position:XYZ,temperature?:number,threshold?:number,fuel?:number,radius?:number}>,options?:Domain & {reach?:number}):Ignition
 export function createFluidFire(renderer:WebGLRenderer,options?:Domain & {
-  quality?:Quality,seed?:number,cooling?:number,wind?:Vector3,sources?:Source[],obstacles?:(Shape|Mesh)[],spread?:Ignition
+  quality?:Quality,seed?:number,cooling?:number,wind?:Vector3,gusts?:number,sources?:Source[],obstacles?:(Shape|Mesh)[],spread?:Ignition
 }):Live
 export function createFluidView(renderer:WebGLRenderer,fire:Volume,options?:Domain):{
   readonly irradiance:Texture

@@ -49,6 +49,7 @@ export function atlas(n,h=n,cols=Math.ceil(Math.sqrt(n))){
 const common=`
 uniform sampler2D speed,gas,source,aux,pressure;
 uniform float time,seed,retention;
+uniform vec3 pulse;
 uniform vec3 wind;
 layout(location=0) out highp vec4 result;
 vec4 at(sampler2D t,vec3 p){return texelFetch(t,ivec2(uv(clamp(p,vec3(0),grid-1.))*sheet),0);}
@@ -110,15 +111,36 @@ void main(){
   g=clamp(g+delta,low,high);
   vec3 grad=vec3(mag(p+X)-mag(p-X),mag(p+Y)-mag(p-Y),mag(p+Z)-mag(p-Z));
   u+=.27*cross(grad/(length(grad)+.0001),at(aux,p).xyz);
-  float phase=dot(p,vec3(1.71,.97,2.39))+seed;
-  float feed=s.r*(.75+.25*sin(phase+time*11.)+.18*sin(time*6.+p.x*.5));
+  // Correlate source fluctuations over a vent, independent of resolution.
+  vec3 local=(p+.5)/N;
+  float feed=0.;
+  if(s.r+s.g>0.){
+    float phase=dot(local,vec3(13.,5.,9.))+seed;
+    float wave=pulse.x+.23*sin(phase+time*10.4)+.14*sin(time*6.9+local.x*17.);
+    feed=s.r*max(.025,wave);
+    vec3 swirl=vec3(sin(phase+time*8.),0.,cos(phase-time*7.));
+    u+=N*max(feed,s.g)*(.004*swirl+vec3(0.,.002*wave,0.));
+    // Two signed four-bit horizontal impulses share the spare mask byte.
+    float bits=round(s.b*255.);
+    vec2 jet=vec2(mod(bits,16.),floor(bits/16.));
+    jet=mix(jet,jet-16.,greaterThan(jet,vec2(7.)));
+    u.xz+=N*.003*jet*max(.18,wave);
+  }
   g.y=min(1.,g.y+.255*feed);
   float burn=min(g.y,.038*smoothstep(.15,.55,g.x+feed));
   g.y-=burn;
   g.x=min(1.25,max(0.,g.x*retention-.006)+burn*1.39+.32*feed+.05*s.g);
   // Do not replicate soot into the domain through the floor.
   g.z=min(1.,g.z*.991*smoothstep(-.5,N*.12,p.y)+burn*.68+.15*s.g);
-  u+=N*(vec3(.003*feed*sin(phase+time*9.),.0038*g.x,.003*feed*cos(phase-time*7.)+.009*s.g)+wind/900.);
+  float rise=.0038*g.x+.0016*g.z+.002*s.g;
+  u+=N*(Y*rise+wind/900.+vec3(pulse.y,0.,pulse.z)/900.);
+  // Entrain air into the rising column. Cool and dilute the outer lobes
+  // before the open boundaries, where clamped samples used to accumulate.
+  vec2 wall=min(local.xz,1.-local.xz);
+  float outflow=1.-smoothstep(0.,.155,min(wall.x,wall.y));
+  float cap=smoothstep(.72,1.,local.y*N/H);
+  g*=1.-.24*outflow-.19*cap*cap;
+  u.xz+=(.5-local.xz)*(.0013*N)*smoothstep(.2,.6,local.y)*min(1.,g.x+g.z);
   u*=.945;
   result=vec4(u*min(1.,.046*N/(length(u)+.001)),0);
   nextGas=vec4(g,1.);
@@ -136,14 +158,14 @@ const project=`
   result=vec4(solid(p)?vec3(0):clamp(u,-.046*N,.046*N),0);
 `
 
-export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind=new Vector3(),sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
+export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind=new Vector3(),gusts=0,sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
   if(!renderer.isWebGLRenderer||!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Fluid fire requires WebGL 2 and floating point targets')
   if(!Object.hasOwn(fluidLevels,quality)||!(edge>0)||!Number.isFinite(cooling)||cooling<0||cooling>1)throw RangeError('Invalid fluid domain')
   const [n,iterations,samples,h,cols]=fluidLevels[quality]
   const size=n*cols, rows=h*n/cols
   const data=new Uint8Array(size*rows*4)
   const source=new DataTexture(data,size,rows)
-  function stamp({center,half,radius,power=1,smoke=0},block){
+  function stamp({center,half,radius,power=1,smoke=0,jet},block){
     const x=center[0],y=center[1],z=center[2]
     const a=half?.[0]??radius,b=half?.[1]??radius,c=half?.[2]??radius
     for(let k=Math.max(0,Math.floor((z-c)*n));k<Math.min(n,(z+c)*n);k++)
@@ -157,6 +179,10 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
       else{
         data[t]=Math.max(data[t],255*Math.min(1,power*(half?1:1-d*d)))
         data[t+1]=Math.max(data[t+1],255*Math.min(1,smoke))
+        if(jet){
+          const weight=7*(half?1:1-d*d)
+          data[t+2]=(Math.round(jet[0]*weight)&15)|((Math.round(jet[1]*weight)&15)<<4)
+        }
       }
     }
   }
@@ -165,7 +191,10 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
     if(s.isMesh)voxelize(s,origin,edge,n,mark,h)
     else stamp(s,true)
   }
-  for(const s of sources)stamp(s,false)
+  for(const s of sources){
+    if(s.jet&&(s.jet.length!==2||s.jet.some(v=>!Number.isFinite(v)||Math.abs(v)>1)))throw RangeError('Invalid source jet')
+    stamp(s,false)
+  }
   // Accumulate the two harmonics of the shader feed once per source edit.
   // This drives the light without a synchronous GPU read.
   let mass=0,sinA=0,cosA=0,sinB=0,cosB=0
@@ -176,7 +205,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
       if(!w||data[i+3])continue
       const x=i/4%size,y=Math.floor(i/4/size)
       const z=Math.floor(x/n)+Math.floor(y/h)*cols
-      const a=x%n*1.71+y%h*.97+z*2.39+seed,b=x%n*.5
+      const a=((x%n+.5)*13+(y%h+.5)*5+(z+.5)*9)/n+seed,b=(x%n+.5)*17/n
       mass+=w
       sinA+=w*Math.sin(a)
       cosA+=w*Math.cos(a)
@@ -198,7 +227,8 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
   const forward=target(2)
   const targets=[...banks,forward,velocity,aux,...press,...coarse,rhs]
   const refresh=new Float32Array(2)
-  const uniforms={drift:{value:forward.texture},forwardGas:{value:forward.textures[1]},
+  const pulse=new Vector3()
+  const uniforms={pulse:{value:pulse},drift:{value:forward.texture},forwardGas:{value:forward.textures[1]},
     refresh:{value:refresh},coordA:{value:null},coordB:{value:null},speed:{value:velocity.texture},gas:{value:null},source:{value:source},aux:{value:aux.texture},
     pressure:{value:null},time:{value:0},seed:{value:seed},retention:{value:1-cooling},wind:{value:wind}}
   const shader=atlas(n,h,cols)+common
@@ -268,7 +298,11 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
         source.needsUpdate=true
       }
     }
-    uniforms.time.value=frame*dt
+    const t=frame*dt
+    uniforms.time.value=t
+    pulse.set(.72+.42*Math.sin(8.67*t+seed+.57*Math.sin(t*2.17)),
+      gusts*(.68*Math.sin(2.13*t+seed)+.32*Math.sin(4.49*t)),
+      gusts*.65*Math.cos(1.77*t+seed))
     uniforms.speed.value=velocity.texture
     uniforms.gas.value=banks[frame&1].textures[1]
     uniforms.coordA.value=banks[frame&1].textures[2]
@@ -294,9 +328,8 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
     }
     uniforms.pressure.value=press[0].texture
     correct.draw(renderer,velocity)
-    const t=uniforms.time.value
-    const sum=.75*mass+.25*(sinA*Math.cos(11*t)+cosA*Math.sin(11*t))
-      +.18*(sinB*Math.cos(6*t)+cosB*Math.sin(6*t))
+    const sum=Math.max(0,pulse.x*mass+.23*(sinA*Math.cos(10.4*t)+cosA*Math.sin(10.4*t))
+      +.14*(sinB*Math.cos(6.9*t)+cosB*Math.sin(6.9*t)))
     light.intensity+=.19*(4*edge*edge*Math.sqrt(sum/(255*n*n*n))-light.intensity)
   }
   function update(seconds){
