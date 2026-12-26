@@ -215,3 +215,33 @@ test('one low ignition reaches the oak crown by ten seconds',async()=>{
   spread.reset()
   assert.equal(active().length,1)
 })
+
+test('overlapping ignition restores static fuel on extinction and repeats after reset',async()=>{
+  const {createFluidFire}=await import('fireyjs/flow')
+  const dt=1/30
+  let mask
+  const gl={clearBufferfv(){}}
+  const r={isWebGLRenderer:true,extensions:{has:()=>true},getContext:()=>gl,
+    getRenderTarget:()=>null,setRenderTarget(){},
+    render(o){if(o.material.uniforms.source)mask=o.material.uniforms.source.value.image.data}}
+  const center=[.5,.25,.5]
+  const spread=createIgnition(new Mesh(),[
+    {position:center,temperature:2,radius:.15,fuel:dt*2},
+    {position:center,threshold:dt/2,radius:.09,fuel:dt*2}
+  ])
+  const options={quality:'preview',spread,gusts:.2,sources:[{center,radius:.12,power:.2,jet:[-1,1]}]}
+  assert.throws(()=>createFluidFire(r,{...options,gusts:NaN}),RangeError)
+  assert.throws(()=>createFluidFire(r,{...options,sources:[{center,radius:.1,jet:[1,2]}]}),RangeError)
+  const fire=createFluidFire(r,options)
+  const run=()=>Array.from({length:4},()=>{
+    fire.update(dt)
+    let sum=0
+    for(let i=0;i<mask.length;i+=4)sum+=mask[i]
+    return [sum,fire.light.intensity]
+  })
+  const a=run()
+  assert.ok(a[0][0]>a[1][0]&&a[1][0]>a[2][0]&&a[2][0]>0)
+  fire.reset()
+  assert.deepEqual(run(),a)
+  fire.dispose()
+})

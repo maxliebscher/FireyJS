@@ -166,6 +166,17 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
   const size=n*cols, rows=h*n/cols
   const data=new Uint8Array(size*rows*4)
   const source=new DataTexture(data,size,rows)
+  // Sum the two feed harmonics as cells change. Growing the ignition
+  // front only touches new sites, even on the 6.55 million cell grid.
+  let mass=0,sinA=0,cosA=0,sinB=0,cosB=0
+  function weigh(w,i,j,k){
+    const a=((i+.5)*13+(j+.5)*5+(k+.5)*9)/n+seed,b=(i+.5)*17/n
+    mass+=w
+    sinA+=w*Math.sin(a)
+    cosA+=w*Math.cos(a)
+    sinB+=w*Math.sin(b)
+    cosB+=w*Math.cos(b)
+  }
   function stamp({center,half,radius,power=1,smoke=0,jet},block){
     const x=center[0],y=center[1],z=center[2]
     const a=half?.[0]??radius,b=half?.[1]??radius,c=half?.[2]??radius
@@ -178,7 +189,9 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
       const t=4*(i+k%cols*n+size*(j+Math.floor(k/cols)*h))
       if(block)data[t+3]=255
       else{
-        data[t]=Math.max(data[t],255*Math.min(1,power*(half?1:1-d*d)))
+        const before=data[t]
+        data[t]=Math.max(before,255*Math.min(1,power*(half?1:1-d*d)))
+        if(!data[t+3]&&data[t]!==before)weigh(data[t]-before,i,j,k)
         data[t+1]=Math.max(data[t+1],255*Math.min(1,smoke))
         if(jet){
           const weight=7*(half?1:1-d*d)
@@ -196,25 +209,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
     if(s.jet&&(s.jet.length!==2||s.jet.some(v=>!Number.isFinite(v)||Math.abs(v)>1)))throw RangeError('Invalid source jet')
     stamp(s,false)
   }
-  // Accumulate the two harmonics of the shader feed once per source edit.
-  // This drives the light without a synchronous GPU read.
-  let mass=0,sinA=0,cosA=0,sinB=0,cosB=0
-  function weigh(){
-    mass=sinA=cosA=sinB=cosB=0
-    for(let i=0;i<data.length;i+=4){
-      const w=data[i]
-      if(!w||data[i+3])continue
-      const x=i/4%size,y=Math.floor(i/4/size)
-      const z=Math.floor(x/n)+Math.floor(y/h)*cols
-      const a=((x%n+.5)*13+(y%h+.5)*5+(z+.5)*9)/n+seed,b=(x%n+.5)*17/n
-      mass+=w
-      sinA+=w*Math.sin(a)
-      cosA+=w*Math.cos(a)
-      sinB+=w*Math.sin(b)
-      cosB+=w*Math.cos(b)
-    }
-  }
-  weigh()
+  const initialMass=mass,initialSA=sinA,initialCA=cosA,initialSB=sinB,initialCB=cosB
   const base=spread?data.slice():null
   source.needsUpdate=true
   function target(count=1,options={},scale=1){
@@ -287,17 +282,29 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
   function step(){
     if(spread){
       spread.step(dt)
-      let changed=frame===0
+      let rebuild=frame===0,changed=false
       for(let i=0;i<powers.length;i++){
-        if(powers[i]!==spread.points[i].power)changed=true
-        powers[i]=spread.points[i].power
+        if(powers[i]>spread.points[i].power)rebuild=true
       }
-      if(changed){
+      // Extinction can expose an overlapping source, so restore the
+      // static mask and combine all remaining sites in that case.
+      if(rebuild){
         data.set(base)
-        for(let i=0;i<spread.points.length;i++)if(spread.points[i].power)stamp(spread.points[i],false)
-        weigh()
-        source.needsUpdate=true
+        mass=initialMass
+        sinA=initialSA
+        cosA=initialCA
+        sinB=initialSB
+        cosB=initialCB
       }
+      for(let i=0;i<powers.length;i++){
+        const point=spread.points[i]
+        if(point.power&&(rebuild||point.power!==powers[i])){
+          stamp(point,false)
+          changed=true
+        }
+        powers[i]=point.power
+      }
+      if(rebuild||changed)source.needsUpdate=true
     }
     const t=frame*dt
     uniforms.time.value=t
