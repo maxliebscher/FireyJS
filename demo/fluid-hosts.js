@@ -193,8 +193,8 @@ export function cottage({box,obstacles,sources}){
   // Jets terminate just inside the facade. The pressure projection and the
   // roof voxels turn the horizontal momentum around the two overhangs.
   for(const [x,lo,hi] of openings){
-    sources.push({center:[x,lo+.46*(hi-lo),.64],half:[.04,.36*(hi-lo),.042],
-      power:x===.5?.96:.77,jet:[(.5-x)*.88,lo>.2?.72:1]})
+    sources.push({center:[x,lo+.46*(hi-lo),lo>.2?.648:.64],half:[.044,.4*(hi-lo),.044],
+      power:lo>.2?1:x===.5?.96:.77,jet:[(.5-x)*.88,lo>.2?.72:1]})
   }
   sources.push({center:[.253,.307,.404],half:[.042,.05,.04],power:.047,smoke:.93,jet:[-.88,0]})
   for(const s of [-1,1]){
