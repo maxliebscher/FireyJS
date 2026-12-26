@@ -34,7 +34,7 @@ try{
     const empty=bakeFluid(r,cold,1).frames.every(v=>v===0)
     cold.dispose()
     const f=createFluidFire(r,{
-      quality:"preview",gusts:.235,sources:[{center:[.5,.18,.5],radius:.12,jet:[-.4,.3]}],
+      quality:"preview",ignitionDuration:.7,gusts:.235,sources:[{center:[.5,.18,.5],radius:.12,jet:[-.4,.3]}],
       obstacles:[{center:[.5,.4,.5],half:[.5,.035,.5]}]
     })
     f.update(.5)
@@ -142,13 +142,16 @@ try{
       assert.ok(metrics.timings.every(t=>t.linked&&t.ms>=0))
     }
   }
-  if(process.argv.includes('--frames')){
+  const ignition=process.argv.includes('--ignition')
+  if(ignition||process.argv.includes('--frames')){
+    const frames=ignition?[...Array.from({length:60},(_,i)=>i+1),180,360]:[60,180,360]
+    const [width,height]=ignition?[640,360]:[1920,1080]
     await mkdir('test-results/flow',{recursive:true})
     for(const id of ['vehicle','house','tree']){
-      await page.goto(base.replace('preview','low').replace('320','1920').replace('240','1080')+id+'&manual')
+      await page.goto(base.replace('preview','low').replace('320',width).replace('240',height)+id+'&manual')
       await page.waitForFunction(()=>window.fluid,null,{timeout:120000})
       let last=0
-      for(const frame of [60,180,360]){
+      for(const frame of frames){
         const url=await page.evaluate(n=>{fluid.draw(n);return fluid.r.domElement.toDataURL()},frame-last)
         await writeFile('test-results/flow/'+id+frame+'.png',Buffer.from(url.split(',')[1],'base64'))
         last=frame

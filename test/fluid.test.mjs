@@ -272,3 +272,34 @@ test('vehicle feeds wheels and rear without injecting fuel into the clamped floo
   assert.equal(sources.filter(s=>s.radius&&s.center[1]<.1).length,6)
   for(const s of sources)assert.ok(s.center[1]-(s.radius??s.half[1])>=1/64)
 })
+
+test('ignition uses fixed steps, saturates and rewinds without changing the vent mask',async()=>{
+  const {createFluidFire}=await import('fireyjs/flow')
+  const history=[],gl={clearBufferfv(){}}
+  let source
+  const renderer={
+    isWebGLRenderer:true,extensions:{has:()=>true},
+    getRenderTarget:()=>null,setRenderTarget(){},getContext:()=>gl,
+    render(mesh){
+      if(mesh.material.name!=='React and correct')return
+      const u=mesh.material.uniforms
+      history.push(u.ignition.value)
+      if(!source)source=u.source.value
+      else assert.equal(u.source.value,source)
+    }
+  }
+  for(const ignitionDuration of [-1,NaN,Infinity])
+    assert.throws(()=>createFluidFire(renderer,{ignitionDuration}),RangeError)
+  const fire=createFluidFire(renderer,{quality:'preview',ignitionDuration:1,
+    sources:[{center:[.5,.15,.5],radius:.12,jet:[1,0]}]})
+  fire.update(1.2)
+  const first=history.splice(0)
+  assert.equal(first.length,36)
+  assert.equal(first[0],1/30)
+  assert.equal(first[14],.5)
+  assert.equal(first[35],1)
+  fire.seek(0)
+  for(let i=0;i<72;i++)fire.update(1/60)
+  assert.deepEqual(history,first)
+  fire.dispose()
+})
