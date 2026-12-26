@@ -272,7 +272,9 @@ function frame(secondsSinceLastFrame) {
 // fire.dispose()
 ```
 
-The domain begins at world-space `origin` (default zero). Its width and depth are `edge` (default 1). Its height is `edge * fire.h / fire.n`, so cells remain isotropic and coordinates can exceed 1 on Y. Shape coordinates, radii, half extents and ignition reach are fractions of that edge. Use boxes or spheres. Give thin box obstacles at least one cell of thickness. Solids use cell centres. Mesh obstacles use triangle/voxel intersection at construction and cover the surface only. Pass individual static Mesh objects with triangle BufferGeometry. Skinning, instances, displacement and moving solids are unsupported. Leave open cells around emitters. Set source `power` and `smoke` from zero to one (defaults 1 and 0). Wind is a mutable acceleration bias in domain widths per second squared. The optional `cooling` fraction in [0, 1] removes heat per tick before combustion, in addition to the small baseline loss. Its default is 0.049. The tree uses 0.122 to shorten the flame above the canopy.
+The domain begins at world-space `origin` (default zero). Its width and depth are `edge` (default 1). Its height is `edge * fire.h / fire.n`, so cells remain isotropic and coordinates can exceed 1 on Y. Shape coordinates, radii, half extents and ignition reach are fractions of that edge. Use boxes or spheres. Give thin box obstacles at least one cell of thickness. Solids use cell centres. Mesh obstacles use triangle/voxel intersection at construction and cover the surface only. Pass individual static Mesh objects with triangle BufferGeometry. Skinning, instances, displacement and moving solids are unsupported. Leave open cells around emitters. Set source `power` and `smoke` from zero to one (defaults 1 and 0). Wind is a mutable acceleration bias in domain widths per second squared. The optional `cooling` fraction in [0, 1] removes heat per tick before combustion, in addition to the small baseline loss. Its default is 0.049. The tree uses 0.087 to shorten the flame above the canopy.
+
+The optional source field `jet: [x,z]` applies horizontal momentum inside the source. Components range from −1 to 1 and are quantized to seven steps either side of zero. Overlapping jets use the last specified jet. Set `gusts` on the solver to a nonnegative acceleration amplitude (default zero). The studies use 0.235 with a steady X bias of 0.028. A seeded feed pulse near 1.38 Hz drives the injected fuel and the smoothed point light. These signals follow simulation time, including replay.
 
 ```js
 const spread = createIgnition(hostMesh, [
@@ -313,7 +315,7 @@ Use `?compile` by itself for the vehicle, or append `&compile` to any study belo
 
 ### Lab and cost
 
-Append a query to the lab root. Append `&bench&width=320&height=240` to print the WebGL renderer string and synchronized wall milliseconds per frame, or omit dimensions for window resolution. After a four-step warmup and a readback fence, the page measures twenty frames with one simulation step each. The final fence is included. Use `&bench=3` for a short software run. The optional frame count is capped at 120 and defaults to 20. This samples early fire and does not represent a fully burning crown. When EXT_disjoint_timer_query_webgl2 is available, a GPU query brackets the measured frames of the complete study, including simulation, shadows, geometry and postprocessing. Invalid, missing and timed-out query results are shown as unmeasured. Use `window.fluid.measurement` to read the result in automation.
+Append a query to the lab root. Append `&bench&width=320&height=240` to print the WebGL renderer string, grid dimensions, drawing buffer size and synchronized wall milliseconds per frame, or omit dimensions for window resolution. After a four-step warmup and a readback fence, the page measures twenty frames with one simulation step each. The final fence is included. Use `&bench=3` for a short software run. The optional frame count is capped at 120 and defaults to 20. This samples early fire and does not represent a fully burning crown. When EXT_disjoint_timer_query_webgl2 is available, a GPU query brackets the measured frames of the complete study, including simulation, shadows, geometry and postprocessing. Invalid, missing and timed-out query results are shown as unmeasured. Use `window.fluid.measurement` to read the result in automation.
 
 | Study | Low | Medium | High |
 | --- | --- | --- | --- |
@@ -334,7 +336,9 @@ Clip sizes exclude four bytes of light per frame and metadata. Playback uses a s
 
 ### Software checks
 
-The high startup check used the built lab, Chromium with ANGLE Vulkan SwiftShader (Subzero), 320 × 240, `&compile&manual` and a shared cloud CPU. KHR_parallel_shader_compile was unavailable. The table shows one run with synchronous link checks. Ready time includes navigation, setup, allocating and clearing targets, and submitting the first view. Another render ran concurrently.
+The current benchmark readout was checked with Chromium on ANGLE Mesa llvmpipe (LLVM 19.1.7), a shared CPU with other renders running. At 320 × 240, low grid, `&bench=3`, one run measured 803 ms/frame for the vehicle, 564 for the house and 662 for the tree. These short wall times verify the measurement path only. High startup passed for all three studies on llvmpipe. High frame times and the 14 ms target on RTX 3080 Laptop remain unmeasured.
+
+The earlier high startup check used the built lab, Chromium with ANGLE Vulkan SwiftShader (Subzero), 320 × 240, `&compile&manual` and a shared cloud CPU. KHR_parallel_shader_compile was unavailable. The table shows one run with synchronous link checks. Ready time includes navigation, setup, allocating and clearing targets, and submitting the first view. Another render ran concurrently.
 
 | Study | Programs observed | March link ms | Slowest link ms | Navigation to ready s |
 | --- | ---: | ---: | ---: | ---: |
