@@ -22,7 +22,15 @@
   <div id="boot" role="status"><strong>FireyJS</strong></div>
   <div id="error" role="alert" hidden></div>
   <noscript>FireyJS requires JavaScript.</noscript>
-  <script type="module">if(["fluid","compile"].some(key=>new URLSearchParams(location.search).has(key))) import("./demo/fluid.js")
-    else import("./demo/main.js")</script>
+  <script type="module">
+    const query=new URLSearchParams(location.search)
+    const lab=query.has('fluid')||query.has('compile')?import('./demo/fluid.js'):import('./demo/main.js')
+    lab.then(module=>module.launch()).catch(error=>{
+      console.error(error)
+      const notice=document.createElement('pre')
+      notice.textContent='FireyJS · '+error.message
+      document.body.replaceChildren(notice)
+    })
+  </script>
 </body>
 </html>

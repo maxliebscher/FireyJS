@@ -7,149 +7,151 @@ import {createFluidFire,dt,fluidLevels} from '../src/fluid.js'
 import {createFluidView} from '../src/fluid-view.js'
 import {coupe,cottage,grove,oak,batchTrim} from './fluid-hosts.js'
 
-const params=new URLSearchParams(location.search)
-const id=['vehicle','house','tree'].includes(params.get('fluid'))?params.get('fluid'):'vehicle'
-const quality=Object.hasOwn(fluidLevels,params.get('quality'))?params.get('quality'):'low'
-const r=new T.WebGLRenderer({preserveDrawingBuffer:params.has('manual')})
-document.body.innerHTML='<nav class="flow"><strong>FireyJS</strong></nav>'
-document.body.append(r.domElement)
-const nav=document.querySelector('nav')
-for(const key of ['vehicle','house','tree','low','medium','high','lab']){
-  const level=key in fluidLevels
-  nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('compile')?'&compile':'')+(params.has('bench')?'&bench':''))+'">'+key+'</a>'
-}
-const status=document.createElement('pre')
-status.style.cssText='position:fixed;top:8px;left:8px;background:#100b09db;padding:10px;max-height:70vh;overflow:auto'
-document.body.append(status)
-const gl=r.getContext()
-const parallel=gl.getExtension('KHR_parallel_shader_compile')
-status.textContent=parallel?'Compiling in parallel…':'Preparing fire…'
-const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve))
-await paint()
-await paint()
-const finishTimings=params.has('compile')?monitorPrograms(r,parallel):null
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
-const vehicle=id==='vehicle',tree=id==='tree'
-scene.background=new T.Color(vehicle?0x142034:0x584961)
-scene.fog=new T.FogExp2(scene.background,.32)
-scene.add(new T.HemisphereLight(0xffe6dc,0x443353,.86))
-const moon=new T.DirectionalLight(0xaccaff,.91)
-moon.position.set(-2,3,-2)
-scene.add(moon)
-// A broken, distant ridge hides the far edge of the road.
-const ridge=new T.PlaneGeometry(24,1,160,1)
-const ridgePos=ridge.attributes.position
-for(let i=0;i<161;i++)ridgePos.setY(i,.45+.25*Math.sin(i*.25)+.114*Math.cos(i*.83)+.044*Math.sin(i*17))
-const ridgeMesh=new T.Mesh(ridge,new T.MeshBasicMaterial({color:vehicle?0x131c2c:0x49394c,fog:false}))
-ridgeMesh.position.z=-4
-scene.add(ridgeMesh)
-let state=47
-const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-const sources=[],obstacles=[]
-function mesh(geometry,color,x,y,z,roughness=.78){
-  const item=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness}))
-  item.position.set(x,y,z)
-  scene.add(item)
-  return item
-}
-function box(x,y,z,w,h,d,color,solid=false){
-  if(solid)obstacles.push({center:[x,y,z],half:[w/2,h/2,d/2]})
-  return mesh(new T.BoxGeometry(w,h,d),color,x,y,z)
-}
-function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
-const ground=box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x28251c)
-ground.material.roughness=vehicle?.32:.93
-if(!vehicle){
-  ground.material.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 soil;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsoil=(modelMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader='varying vec3 soil;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float grit=fract(sin(dot(floor(soil.xz*410.),vec2(67.3,25.1)))*4178.);
-      outgoingLight*=.66+.48*grit+.18*sin(soil.x*27.+sin(soil.z*18.));
-      #include <opaque_fragment>`)
+export async function launch(){
+  const params=new URLSearchParams(location.search)
+  const id=['vehicle','house','tree'].includes(params.get('fluid'))?params.get('fluid'):'vehicle'
+  const quality=Object.hasOwn(fluidLevels,params.get('quality'))?params.get('quality'):'low'
+  const r=new T.WebGLRenderer({preserveDrawingBuffer:params.has('manual')})
+  document.body.innerHTML='<nav class="flow"><strong>FireyJS</strong></nav>'
+  document.body.append(r.domElement)
+  const nav=document.querySelector('nav')
+  for(const key of ['vehicle','house','tree','low','medium','high','lab']){
+    const level=key in fluidLevels
+    nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('compile')?'&compile':'')+(params.has('bench')?'&bench':''))+'">'+key+'</a>'
   }
-}
-const kit={scene,mesh,box,obstacles,ignite,rand}
-grove(kit)
-const sky=mesh(new T.SphereGeometry(12,32,16),0,0,0,0)
-sky.material=new T.ShaderMaterial({side:T.BackSide,
-  vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 dir; void main(){
-    gl_FragColor=vec4(mix(${vehicle?'vec3(.024,.043,.074)':'vec3(.55,.21,.115)'},${vehicle?'vec3(.002,.005,.018)':'vec3(.048,.051,.121)'},smoothstep(-.075,.26,normalize(dir).y)),1.);
-  }`})
-let spread,animate
-if(vehicle)coupe(kit)
-else if(tree)({spread,animate}=oak(kit))
-else cottage(kit)
-const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
-batchTrim(scene,ground)
-const view=createFluidView(r,fire)
-scene.add(fire.light)
-fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
-camera.position.set(vehicle?1.32:-.24,vehicle?.397:.445,vehicle?1.75:tree?1.91:1.98)
-camera.lookAt(.5,vehicle?.267:tree?.365:.378,.5)
-function resize(){
-  const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
-  r.setSize(w,h)
-  camera.aspect=w/h
-  camera.updateProjectionMatrix()
-}
-resize()
-onresize=resize
-const reflect=vehicle?asphalt(r,ground,camera,scene,view):null
-const light=lightRig(r,scene,fire,view,id,ground)
-const emit=flakes(scene,rand,spread?.points??sources)
-let time=0
-function draw(steps){
-  time+=steps*dt
-  fire.update(steps*dt)
-  animate?.(time)
-  light(time)
-  emit(time)
-  reflect?.()
-  r.shadowMap.autoUpdate=!vehicle
-  view.render(scene,camera,vehicle)
-  r.shadowMap.autoUpdate=true
-}
-const start=performance.now()
-status.textContent='Preparing '+id+' · '+quality+'…'
-await paint()
-await Promise.all([fire.compile(),view.compile(scene,camera,vehicle)])
-draw(0)
-const timings=finishTimings?await finishTimings():[]
-if(!finishTimings)status.remove()
-else{
-  status.textContent=parallel?'KHR parallel compilation':'Synchronous link checks'
-  for(const entry of timings)status.textContent+='\n'+entry.name+' '+(entry.linked?entry.ms.toFixed(1)+' ms':'failed')
-  status.textContent+='\nFirst draw submitted in '+(performance.now()-start).toFixed(1)+' ms'
-}
-window.fluid={draw,fire,r,scene,camera,timings}
-document.body.dataset.ready='true'
-if(params.has('bench')){
-  const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
-  const label=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
-  const pixel=new Uint8Array(4)
-  function sync(){gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)}
-  draw(4);sync()
-  const t=performance.now()
-  for(let i=0;i<20;i++)draw(1)
-  sync()
-  nav.append(label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+((performance.now()-t)/20).toFixed(2)+' ms/frame')
-}else if(!params.has('manual')){
-  let last=performance.now(),paused=false
-  const pause=document.createElement('button'),restart=document.createElement('button')
-  pause.textContent='Pause'
-  restart.textContent='Restart'
-  for(const button of [pause,restart]){
-    nav.append(button)
+  const status=document.createElement('pre')
+  status.style.cssText='position:fixed;top:8px;left:8px;background:#100b09db;padding:10px;max-height:70vh;overflow:auto'
+  document.body.append(status)
+  const gl=r.getContext()
+  const parallel=gl.getExtension('KHR_parallel_shader_compile')
+  status.textContent=parallel?'Compiling in parallel…':'Preparing fire…'
+  const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+  await paint()
+  await paint()
+  const finishTimings=params.has('compile')?monitorPrograms(r,parallel):null
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
+  const vehicle=id==='vehicle',tree=id==='tree'
+  scene.background=new T.Color(vehicle?0x142034:0x584961)
+  scene.fog=new T.FogExp2(scene.background,.32)
+  scene.add(new T.HemisphereLight(0xffe6dc,0x443353,.86))
+  const moon=new T.DirectionalLight(0xaccaff,.91)
+  moon.position.set(-2,3,-2)
+  scene.add(moon)
+  // A broken, distant ridge hides the far edge of the road.
+  const ridge=new T.PlaneGeometry(24,1,160,1)
+  const ridgePos=ridge.attributes.position
+  for(let i=0;i<161;i++)ridgePos.setY(i,.45+.25*Math.sin(i*.25)+.114*Math.cos(i*.83)+.044*Math.sin(i*17))
+  const ridgeMesh=new T.Mesh(ridge,new T.MeshBasicMaterial({color:vehicle?0x131c2c:0x49394c,fog:false}))
+  ridgeMesh.position.z=-4
+  scene.add(ridgeMesh)
+  let state=47
+  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+  const sources=[],obstacles=[]
+  function mesh(geometry,color,x,y,z,roughness=.78){
+    const item=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness}))
+    item.position.set(x,y,z)
+    scene.add(item)
+    return item
   }
-  pause.onclick=()=>{
-    paused=!paused
-    pause.textContent=paused?'Play':'Pause'
+  function box(x,y,z,w,h,d,color,solid=false){
+    if(solid)obstacles.push({center:[x,y,z],half:[w/2,h/2,d/2]})
+    return mesh(new T.BoxGeometry(w,h,d),color,x,y,z)
   }
-  restart.onclick=()=>{time=0;fire.reset();draw(0)}
+  function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
+  const ground=box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x28251c)
+  ground.material.roughness=vehicle?.32:.93
+  if(!vehicle){
+    ground.material.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 soil;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsoil=(modelMatrix*vec4(position,1.)).xyz;')
+      shader.fragmentShader='varying vec3 soil;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float grit=fract(sin(dot(floor(soil.xz*410.),vec2(67.3,25.1)))*4178.);
+        outgoingLight*=.66+.48*grit+.18*sin(soil.x*27.+sin(soil.z*18.));
+        #include <opaque_fragment>`)
+    }
+  }
+  const kit={scene,mesh,box,obstacles,ignite,rand}
+  grove(kit)
+  const sky=mesh(new T.SphereGeometry(12,32,16),0,0,0,0)
+  sky.material=new T.ShaderMaterial({side:T.BackSide,
+    vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 dir; void main(){
+      gl_FragColor=vec4(mix(${vehicle?'vec3(.024,.043,.074)':'vec3(.55,.21,.115)'},${vehicle?'vec3(.002,.005,.018)':'vec3(.048,.051,.121)'},smoothstep(-.075,.26,normalize(dir).y)),1.);
+    }`})
+  let spread,animate
+  if(vehicle)coupe(kit)
+  else if(tree)({spread,animate}=oak(kit))
+  else cottage(kit)
+  const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
+  batchTrim(scene,ground)
+  const view=createFluidView(r,fire)
+  scene.add(fire.light)
+  fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
+  camera.position.set(vehicle?1.32:-.24,vehicle?.397:.445,vehicle?1.75:tree?1.91:1.98)
+  camera.lookAt(.5,vehicle?.267:tree?.365:.378,.5)
+  function resize(){
+    const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
+    r.setSize(w,h)
+    camera.aspect=w/h
+    camera.updateProjectionMatrix()
+  }
+  resize()
+  onresize=resize
+  const reflect=vehicle?asphalt(r,ground,camera,scene,view):null
+  const light=lightRig(r,scene,fire,view,id,ground)
+  const emit=flakes(scene,rand,spread?.points??sources)
+  let time=0
+  function draw(steps){
+    time+=steps*dt
+    fire.update(steps*dt)
+    animate?.(time)
+    light(time)
+    emit(time)
+    reflect?.()
+    r.shadowMap.autoUpdate=!vehicle
+    view.render(scene,camera,vehicle)
+    r.shadowMap.autoUpdate=true
+  }
+  const start=performance.now()
+  status.textContent='Preparing '+id+' · '+quality+'…'
+  await paint()
+  await Promise.all([fire.compile(),view.compile(scene,camera,vehicle)])
+  draw(0)
+  const timings=finishTimings?await finishTimings():[]
+  if(!finishTimings)status.remove()
+  else{
+    status.textContent=parallel?'KHR parallel compilation':'Synchronous link checks'
+    for(const entry of timings)status.textContent+='\n'+entry.name+' '+(entry.linked?entry.ms.toFixed(1)+' ms':'failed')
+    status.textContent+='\nFirst draw submitted in '+(performance.now()-start).toFixed(1)+' ms'
+  }
+  window.fluid={draw,fire,r,scene,camera,timings}
+  document.body.dataset.ready='true'
+  if(params.has('bench')){
+    const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
+    const label=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
+    const pixel=new Uint8Array(4)
+    function sync(){gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)}
+    draw(4);sync()
+    const t=performance.now()
+    for(let i=0;i<20;i++)draw(1)
+    sync()
+    nav.append(label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+((performance.now()-t)/20).toFixed(2)+' ms/frame')
+  }else if(!params.has('manual')){
+    let last=performance.now(),paused=false
+    const pause=document.createElement('button'),restart=document.createElement('button')
+    pause.textContent='Pause'
+    restart.textContent='Restart'
+    for(const button of [pause,restart]){
+      nav.append(button)
+    }
+    pause.onclick=()=>{
+      paused=!paused
+      pause.textContent=paused?'Play':'Pause'
+    }
+    restart.onclick=()=>{time=0;fire.reset();draw(0)}
 
-  r.setAnimationLoop(t=>{
-    if(!paused)draw(Math.min(.067,Math.max(0,(t-last)/1000))/dt)
-    last=t
-  })
+    r.setAnimationLoop(t=>{
+      if(!paused)draw(Math.min(.067,Math.max(0,(t-last)/1000))/dt)
+      last=t
+    })
+  }
 }
