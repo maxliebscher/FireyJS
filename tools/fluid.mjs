@@ -67,6 +67,52 @@ try{
   assert.equal(results.above,0)
   assert.equal(results.gl,0)
   assert.equal(results.initial,results.final)
+  const swatches=await page.evaluate(async()=>{
+    const {playFluid,createFluidView}=await import('/src/flow.js')
+    const {r,fire:{n,h,size,rows,samples}}=window.fluid
+    // Uniform slabs isolate the transfer function from advection. Compare
+    // black and white backdrops to measure how much light gets through.
+    const scene=new fluid.scene.constructor()
+    scene.background=fluid.scene.background.clone()
+    const camera=fluid.camera.clone()
+    camera.position.set(.5,.5,2)
+    camera.lookAt(.5,.5,.5)
+    camera.updateMatrixWorld()
+    const levels=[[0,0],[104,0],[200,0],[255,0],[0,255]]
+    const cells=n*n*h
+    const frames=new Uint8Array(2*cells*levels.length)
+    levels.forEach(([heat,soot],i)=>{
+      for(let j=0;j<cells;j++){
+        frames[2*(cells*i+j)]=heat
+        frames[2*(cells*i+j)+1]=soot
+      }
+    })
+    const slab=playFluid({n,h,size,rows,samples,frames,brightness:new Float32Array(levels.length),fps:1})
+    const optics=createFluidView(r,slab)
+    const gl=r.getContext()
+    const swatches=[]
+    for(let i=0;i<levels.length;i++){
+      slab.seek(i)
+      for(const bg of [0,1]){
+        scene.background.setRGB(bg,bg,bg)
+        optics.render(scene,camera)
+        const pixel=new Uint8Array(4)
+        gl.readPixels(160,120,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+        swatches.push([...pixel.slice(0,3)])
+      }
+    }
+    optics.dispose()
+    slab.dispose()
+    return swatches
+  })
+  console.log('Slabs on black and white',swatches)
+  const [empty,white,edge,thin,body,opaque,core,,soot,smoke]=swatches
+  assert.ok(Math.max(...empty)<4&&Math.min(...white)>250)
+  assert.ok(thin[2]-edge[2]>100)
+  assert.ok(Math.abs(opaque[2]-body[2])<5)
+  assert.ok(body[0]>body[1]&&body[1]>body[2]+65)
+  assert.ok(core[0]>245&&core[1]>230&&core[2]>body[2]+35&&core[2]<235)
+  assert.ok(Math.max(...soot,...smoke)<60)
   if(process.argv.includes('--bench')){
     for(const id of ['vehicle','house','tree']){
       await page.goto(built.url+'?quality=low&width=320&height=240&bench=3&fluid='+id,{timeout:120000})

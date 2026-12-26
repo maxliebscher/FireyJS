@@ -151,22 +151,38 @@ test('camera passes have explicit LOD, no nested march and alternating coordinat
   const {createFluidFire,createFluidView}=await import('fireyjs/flow')
   let target=null
   const shaders=new Map(),resets=[]
+  let march
   const renderer={
     isWebGLRenderer:true,extensions:{has:()=>true},
     getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
     getContext:()=>({clearBufferfv(){}}),
-    compileAsync(mesh){shaders.set(mesh.material.name,mesh.material.fragmentShader)},
+    compileAsync(mesh){
+      shaders.set(mesh.material.name,mesh.material.fragmentShader)
+      if(mesh.material.name==='March')march=mesh.material.uniforms
+    },
     render(mesh){
       if(mesh.material.name==='React and correct')resets.push([...mesh.material.uniforms.refresh.value])
     }
   }
   const fire=createFluidFire(renderer,{quality:'preview'})
-  const view=createFluidView(renderer,fire)
+  const view=createFluidView(renderer,fire,{smokeHeight:.45})
   await Promise.all([fire.compile(),view.compile()])
   assert.equal(target,null)
   for(const [name,shader] of shaders)assert.doesNotMatch(shader,/\btexture\s*\(/,name)
   assert.equal(shaders.get('March').match(/for\s*\(/g).length,1)
   assert.match(shaders.get('March'),/i<limit/)
+  assert.equal(march.smokeHeight.value,.45)
+  assert.equal(view.growth,1)
+  view.growth=.25
+  assert.equal(march.growth.value,.25)
+  view.growth=-1
+  assert.equal(view.growth,0)
+  view.growth=2
+  assert.equal(view.growth,1)
+  assert.throws(()=>{view.growth=NaN},RangeError)
+  const data=march.curlMap.value.image.data
+  assert.ok(data.some((v,i)=>i%4===3&&v>128))
+  assert.ok(data.some((v,i)=>i%4===3&&v<128))
   assert.match(shaders.get('Smoke lighting'),/j<=taps/)
   fire.update(13/30)
   assert.equal(fire.blend,1)
