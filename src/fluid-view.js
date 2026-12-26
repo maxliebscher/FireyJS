@@ -10,8 +10,8 @@ uniform float edge;
 out vec4 result;
 // Wien approximation to Planck radiance at 650, 550 and 450 nm.
 vec3 flame(float t){
-  float k=1100.+2100.*t;
-  return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*10.;
+  float k=1100.+1450.*t;
+  return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*3.1;
 }
 void main(){
   vec2 st=gl_FragCoord.xy/resolution;
@@ -43,10 +43,10 @@ void main(){
         shadow+=h.z*.85;
       }
     }
-    vec3 scatter=vec3(.019,.022,.03)*exp(-shadow)+vec3(.58,.073,.009)*light;
-    float density=soot*13.+hot*9.;
+    vec3 scatter=vec3(.019,.022,.03)*exp(-shadow)+vec3(.26,.028,.004)*light;
+    float density=soot*22.+hot*9.;
     float opacity=1.-exp(-density*ds*fade);
-    rgb+=trans*opacity*(flame(hot)*hot*9.+scatter*soot*13.)/max(.001,density);
+    rgb+=trans*opacity*(flame(hot)*hot*9.+scatter*soot*22.)/max(.001,density);
     trans*=1.-opacity;
   }
   result=vec4(rgb,trans);

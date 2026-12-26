@@ -63,15 +63,15 @@ void main(){
   vec3 u=field(speed,q).xyz;
   vec3 g=field(gas,q).xyz;
   vec3 grad=vec3(mag(p+X)-mag(p-X),mag(p+Y)-mag(p-Y),mag(p+Z)-mag(p-Z));
-  u+=.22*cross(grad/(length(grad)+.0001),at(aux,p).xyz);
+  u+=.34*cross(grad/(length(grad)+.0001),at(aux,p).xyz);
   float phase=dot(p,vec3(1.71,.97,2.39))+seed;
   float feed=s.r*(.75+.25*sin(phase+time*11.)+.18*sin(time*6.+p.x*.5));
   g.y=min(1.,g.y+.35*feed);
   float burn=min(g.y,.045*smoothstep(.15,.55,g.x+feed));
   g.y-=burn;
   g.x=min(1.25,max(0.,g.x*.935-.008)+burn*1.35+.32*feed+.05*s.g);
-  g.z=min(1.,g.z*.982+burn*.68+.15*s.g);
-  u+=N*(vec3(.003*feed*sin(phase+time*9.),.004*g.x,.003*feed*cos(phase-time*7.)+.005*s.g)+wind/900.);
+  g.z=min(1.,g.z*.991+burn*1.1+.15*s.g);
+  u+=N*(vec3(.003*feed*sin(phase+time*9.),.007*g.x,.003*feed*cos(phase-time*7.)+.005*s.g)+wind/900.);
   u*=.945;
   result=vec4(u*min(1.,1.8/(length(u)+.001)),0);
   nextGas=vec4(g,1.);
@@ -102,6 +102,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
     for(let i=Math.max(0,Math.floor((x-a)*n));i<Math.min(n,(x+a)*n);i++){
       const d=Math.hypot(((i+.5)/n-x)/a,((j+.5)/n-y)/b,((k+.5)/n-z)/c)
       if(!half&&d>1)continue
+      if(block&&half&&(Math.abs((i+.5)/n-x)>a||Math.abs((j+.5)/n-y)>b||Math.abs((k+.5)/n-z)>c))continue
       const t=4*(i+k%cols*n+size*(j+Math.floor(k/cols)*n))
       if(block)data[t+3]=255
       else{
@@ -162,7 +163,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
     correct.draw(renderer,velocity)
     let sum=0
     for(let i=0;i<data.length;i+=4)if(!data[i+3])sum+=data[i]*(.8+.2*Math.sin(i+seed+frame*.39))
-    light.intensity+=.19*(Math.sqrt(sum/(255*n*n*n))*(1+.09*Math.sin(frame*.31+seed))-light.intensity)
+    light.intensity+=.19*(4*Math.sqrt(sum/(255*n*n*n))*(1+.09*Math.sin(frame*.31+seed))-light.intensity)
   }
   function update(seconds){
     if(disposed||!Number.isFinite(seconds)||seconds<0)throw Error('Invalid fluid update')

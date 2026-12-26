@@ -38,7 +38,7 @@ function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radiu
 box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x36302a).material.roughness=vehicle?.32:.93
 for(let i=0;i<50;i++){
   const x=rand()*6-3,z=-rand()*2-.3
-  mesh(new T.ConeGeometry(.15+rand()*.28,.6+rand(),9),0x111d1b,x,.34,z)
+  mesh(new T.ConeGeometry(.11+rand()*.21,.38+rand()*.65,9),0x111d1b,x,.21,z)
 }
 let spread
 if(vehicle){
@@ -51,13 +51,13 @@ if(vehicle){
       mesh(new T.CylinderGeometry(.076,.076,.064,32),0x151519,x,.077,z).rotation.x=Math.PI/2
       mesh(new T.CylinderGeometry(.044,.044,.067,16),paint,x,.077,z).rotation.x=Math.PI/2
       box(.51+k*.176,.199,z,.018,.137,.017,paint).rotation.z=k*.49
-      ignite(x,.128,z,.068)
+      ignite(x,.168,z,.084)
     }
     box(.808,.19,.5+s*.1,.015,.08,.019,paint)
     box(.5,.078,.5+s*.24,1.2,.005,.009,0x99978c)
   }
   box(.81,.228,.5,.09,.015,.375,paint,true)
-  ignite(.5,.211,.5,.134)
+  ignite(.5,.207,.5,.168)
   box(.5,.16,.03,4,.09,.025,0x787777)
   for(let i=-5;i<6;i++)box(.3*i,.105,.03,.026,.21,.03,0x474440)
 }else if(tree){
@@ -69,8 +69,8 @@ if(vehicle){
     const dir=new T.Vector3(x,y-.18,z)
     branch.scale.y=dir.length()
     branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
-    for(let j=0;j<12;j++)mesh(new T.IcosahedronGeometry(.034*rand()+.012),0x263823,.5+x+.07*(rand()-.5),y+.08*(rand()-.5),.5+z+.07*(rand()-.5)).scale.y=.58
-    samples.push({position:[x,y-.24,z],temperature:i===0?2:0})
+    for(let j=0;j<12;j++)mesh(new T.IcosahedronGeometry(.028*rand()+.008),0x263823,.5+x+.07*(rand()-.5),y+.08*(rand()-.5),.5+z+.07*(rand()-.5)).scale.y=.58
+    samples.push({position:[x,y-.24,z],threshold:.7,radius:.075,temperature:i===0?2:0})
   }
   spread=createIgnition(trunk,samples,{reach:.15})
 }else{
@@ -95,8 +95,8 @@ const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector
 const view=createFluidView(r,fire)
 scene.add(fire.light)
 fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
-camera.position.set(vehicle?1.26:-.26,.53,1.97)
-camera.lookAt(.5,.414,.5)
+camera.position.set(vehicle?1.26:-.26,.53,2.13)
+camera.lookAt(.5,.457,.5)
 function resize(){
   const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
   r.setSize(w,h)
