@@ -15,8 +15,8 @@ for(const key of ['vehicle','house','tree',...Object.keys(fluidLevels),'lab']){
 }
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
 const vehicle=id==='vehicle',tree=id==='tree'
-scene.background=new T.Color(vehicle?0x182338:0x736582)
-scene.fog=new T.FogExp2(scene.background,.135)
+scene.background=new T.Color(vehicle?0x142034:0x584961)
+scene.fog=new T.FogExp2(scene.background,.32)
 scene.add(new T.HemisphereLight(0xffe6dc,0x443353,1.3))
 const moon=new T.DirectionalLight(0xaccaff,1.4)
 moon.position.set(-2,3,-2)
@@ -36,9 +36,10 @@ function box(x,y,z,w,h,d,color,solid=false){
 }
 function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
 box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x36302a).material.roughness=vehicle?.32:.93
-for(let i=0;i<50;i++){
+for(let i=0;i<90;i++){
   const x=rand()*6-3,z=-rand()*2-.3
-  mesh(new T.ConeGeometry(.11+rand()*.21,.38+rand()*.65,9),0x111d1b,x,.21,z)
+  const h=.28+rand()*.45
+  for(let j=0;j<5;j++)mesh(new T.ConeGeometry((.17+rand()*.08)*(1-j*.16),h*.52,7),0x111d1b,x,h*(.2+j*.13),z)
 }
 let spread
 if(vehicle){
@@ -62,7 +63,7 @@ if(vehicle){
   for(let i=-5;i<6;i++)box(.3*i,.105,.03,.026,.21,.03,0x474440)
 }else if(tree){
   const trunk=mesh(new T.CylinderGeometry(.011,.043,.48,10),0x4b3324,.5,.24,.5)
-  const samples=[{position:[.04,-.15,0],temperature:2},{position:[.035,-.05,0]}]
+  const samples=[{position:[.015,-.15,.048],radius:.077,temperature:2},{position:[.015,-.05,.048]}]
   for(let i=0;i<54;i++){
     const a=rand()*6.28,d=.235*Math.sqrt(rand()),x=d*Math.sin(a),z=d*Math.cos(a),y=.29+rand()*.28-d*.22
     const branch=mesh(new T.CylinderGeometry(.003,.011,1,6),0x362319,x/2+.5,(y+.18)/2,z/2+.5)
@@ -70,9 +71,9 @@ if(vehicle){
     branch.scale.y=dir.length()
     branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
     for(let j=0;j<12;j++)mesh(new T.IcosahedronGeometry(.028*rand()+.008),0x263823,.5+x+.07*(rand()-.5),y+.08*(rand()-.5),.5+z+.07*(rand()-.5)).scale.y=.58
-    samples.push({position:[x,y-.24,z],threshold:.7,radius:.075,temperature:i===0?2:0})
+    samples.push({position:[x,y-.24,z],threshold:1.35,radius:.075,temperature:i===0?2:0})
   }
-  spread=createIgnition(trunk,samples,{reach:.15})
+  spread=createIgnition(trunk,samples,{reach:.165})
 }else{
   const wood=0x744832
   for(let j=0;j<18;j++)box(.5,.012+j*.023,.5,.56,.022,.365,j%2?wood:0x80563c)
@@ -89,14 +90,14 @@ if(vehicle){
   box(.5,.217,.765,.437,.02,.2,wood,true)
   ignite(.4,.1,.76,.116)
   ignite(.63,.33,.74,.116)
-  ignite(.21,.37,.5,.08,.1,1)
+  ignite(.174,.364,.59,.103,.25,1)
 }
 const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
 const view=createFluidView(r,fire)
 scene.add(fire.light)
 fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
 camera.position.set(vehicle?1.26:-.26,.53,2.13)
-camera.lookAt(.5,.457,.5)
+camera.lookAt(.5,.423,.5)
 function resize(){
   const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
   r.setSize(w,h)

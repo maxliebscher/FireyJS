@@ -30,10 +30,15 @@ void main(){
     vec3 p=start+t*dir;
     vec3 q=p*N-.5;
     vec3 g=field(gas,q).xyz;
+    if(g.x+g.z>.001){
+      vec3 a=p*43.+g.zxy*4.;
+      vec3 fold=sin(a.yzx+sin(a.zxy))*cos(a.zxy*.67)+.42*sin(a*2.7+a.yzx);
+      g=field(gas,q+fold*N*.028).xyz;
+    }
     if(g.x+g.z<.004)continue;
     vec3 border=min(p,1.-p);
-    float fade=smoothstep(0.,.14,min(border.x,min(border.z,1.-p.y)))*smoothstep(0.,ds*1.5,farT-t);
-    float hot=smoothstep(.18,1.18,g.x);
+    float fade=smoothstep(0.,.16,min(border.x,border.z))*pow(smoothstep(0.,.31,1.-p.y),2.)*smoothstep(0.,ds*1.5,farT-t);
+    float hot=smoothstep(.26,1.08,g.x);
     float soot=g.z*(1.-hot);
     float shadow=0.,light=0.;
     if(soot>.01){
@@ -43,7 +48,7 @@ void main(){
         shadow+=h.z*.85;
       }
     }
-    vec3 scatter=vec3(.019,.022,.03)*exp(-shadow)+vec3(.26,.028,.004)*light;
+    vec3 scatter=vec3(.019,.022,.03)*exp(-shadow)+vec3(.18,.018,.002)*light;
     float density=soot*22.+hot*9.;
     float opacity=1.-exp(-density*ds*fade);
     rgb+=trans*opacity*(flame(hot)*hot*9.+scatter*soot*22.)/max(.001,density);
