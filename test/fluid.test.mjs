@@ -56,3 +56,35 @@ test('indexed mesh voxelization seals a translated thin wall and leaves adjacent
   assert.equal(cells.size,64)
   for(let i=0;i<64;i++)assert.ok(cells.has(128+i))
 })
+
+test('fixed steps reuse pass objects, source storage and render targets after warmup',async()=>{
+  const {createFluidFire}=await import('fireyjs/flow')
+  let current=null,count=0
+  const gl={clearBufferfv(){}}
+  const objects=new Set()
+  const renderer={
+    isWebGLRenderer:true,extensions:{has:()=>true},
+    getRenderTarget:()=>current,setRenderTarget:t=>{current=t},getContext:()=>gl,
+    render(mesh,camera){
+      count++
+      objects.add(mesh)
+      objects.add(camera)
+      objects.add(current)
+      objects.add(mesh.material.uniforms.source.value.image.data)
+    }
+  }
+  const spread=createIgnition(new Mesh(),[{position:[.5,.5,.5],temperature:2}])
+  const f=createFluidFire(renderer,{spread})
+  f.update(2/30)
+  const warm=objects.size
+  const original=globalThis.Uint8Array
+  try{
+    globalThis.Uint8Array=class extends original {constructor(){throw Error('new source buffer')}}
+    for(let i=0;i<60;i++)f.update(1/60)
+  }finally{globalThis.Uint8Array=original}
+  assert.equal(objects.size,warm)
+  assert.equal(count,320)
+  assert.equal(current,null)
+  f.dispose()
+  assert.throws(()=>f.update(.1))
+})

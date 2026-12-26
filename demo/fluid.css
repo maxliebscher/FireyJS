@@ -1,0 +1,34 @@
+.flow {
+  position:fixed;
+  bottom:var(--inset);
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:.35em;
+  width:max-content;
+  max-width:94vw;
+  padding:.78em 1.4em;
+  background:linear-gradient(#29231fef,#110e0bf5),url('./iron.webp');
+  border-block:1px solid #ba9676;
+  clip-path:var(--shell);
+  font-size:.91rem;
+}
+.flow strong {color:var(--amber);margin-right:.45em}
+.flow a,.flow button {
+  text-transform:capitalize;
+  text-decoration:none;
+  color:var(--ivory);
+  padding:.48em .62em;
+  border:1px solid transparent;
+  background:none;
+  border-radius:.44em;
+  cursor:pointer;
+}
+.flow [aria-current=true],.flow a:hover,.flow button {
+  background:linear-gradient(#473322,#140d07);
+  border-color:#ae8257;
+  color:var(--amber);
+}

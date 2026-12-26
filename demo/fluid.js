@@ -1,18 +1,20 @@
-import {atlas} from "../src/fluid.js"
+import './lab.css'
+import './fluid.css'
 import * as T from 'three'
-import {createFluidFire,dt,fluidLevels} from '../src/fluid.js'
+import {atlas,createFluidFire,dt,fluidLevels} from '../src/fluid.js'
 import {createFluidView} from '../src/fluid-view.js'
 import {createIgnition} from '../src/ignition.js'
 
 const params=new URLSearchParams(location.search)
-const id=params.get('fluid'),quality=params.get('quality')||'low'
-const r=new T.WebGLRenderer({preserveDrawingBuffer:true})
-document.body.innerHTML='<nav style="position:fixed;top:15px;left:18px;font:14px system-ui;background:#10131acf;padding:10px;border-radius:10px">FireyJS　/　</nav>'
+const id=['vehicle','house','tree'].includes(params.get('fluid'))?params.get('fluid'):'vehicle'
+const quality=Object.hasOwn(fluidLevels,params.get('quality'))?params.get('quality'):'low'
+const r=new T.WebGLRenderer({preserveDrawingBuffer:params.has('manual')})
+document.body.innerHTML='<nav class="flow"><strong>FireyJS</strong></nav>'
 document.body.append(r.domElement)
 const nav=document.querySelector('nav')
 for(const key of ['vehicle','house','tree',...Object.keys(fluidLevels),'lab']){
   const level=key in fluidLevels
-  nav.innerHTML+='<a style="color:'+(key===quality||key===id?'#ff9b50':'#eee')+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality))+'">'+key+'</a>　'
+  nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('bench')?'&bench':''))+'">'+key+'</a>'
 }
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
 const vehicle=id==='vehicle',tree=id==='tree'
@@ -38,10 +40,20 @@ function box(x,y,z,w,h,d,color,solid=false){
 function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
 const ground=box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x28251c)
 ground.material.roughness=vehicle?.32:.93
+function instances(geometry,color,count){
+  const batch=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({color}),count)
+  const matrix=new T.Matrix4()
+  scene.add(batch)
+  return (i,x,y,z,w,h,d)=>batch.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z))
+}
+const pine=instances(new T.ConeGeometry(1,1,7),0x111d1b,450)
 for(let i=0;i<90;i++){
   const x=rand()*6-3,z=-rand()*2-.3
   const h=.28+rand()*.45
-  for(let j=0;j<5;j++)mesh(new T.ConeGeometry((.17+rand()*.08)*(1-j*.16),h*.52,7),0x111d1b,x,h*(.2+j*.13),z)
+  for(let j=0;j<5;j++){
+    const radius=(.17+rand()*.08)*(1-j*.16)
+    pine(i*5+j,x,h*(.2+j*.13),z,radius,h*.52,radius)
+  }
 }
 const sky=mesh(new T.SphereGeometry(12,32,16),0,0,0,0)
 sky.material=new T.ShaderMaterial({side:T.BackSide,
@@ -82,6 +94,7 @@ if(vehicle){
   for(let i=-5;i<6;i++)box(.3*i,.105,.03,.026,.21,.03,0x474440)
 }else if(tree){
   const trunk=mesh(new T.CylinderGeometry(.011,.043,.5,10),0x251810,.5,.24,.5)
+  const leaf=instances(new T.IcosahedronGeometry(1),0x263823,54*12)
   const samples=[{position:[.015,-.15,.048],radius:.077,temperature:2},{position:[.015,-.05,.048]}]
   for(let i=0;i<54;i++){
     const a=rand()*6.28,d=.235*Math.sqrt(rand()),x=d*Math.sin(a),z=d*Math.cos(a),y=.29+rand()*.28-d*.22
@@ -89,7 +102,10 @@ if(vehicle){
     const dir=new T.Vector3(x,y-.18,z)
     branch.scale.y=dir.length()
     branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
-    for(let j=0;j<12;j++)mesh(new T.IcosahedronGeometry(.028*rand()+.008),0x263823,.5+x+.07*(rand()-.5),y+.08*(rand()-.5),.5+z+.07*(rand()-.5)).scale.y=.58
+    for(let j=0;j<12;j++){
+      const radius=.028*rand()+.008
+      leaf(i*12+j,.5+x+.07*(rand()-.5),y+.08*(rand()-.5),.5+z+.07*(rand()-.5),radius,.58*radius,radius)
+    }
     samples.push({position:[x,y-.24,z],threshold:1.35,radius:.075,temperature:i===0?2:0})
   }
   spread=createIgnition(trunk,samples,{reach:.165})
@@ -103,14 +119,16 @@ if(vehicle){
     box(x,y,.71,.009,.12,.01,wood)
   }
   for(const s of [-1,1]){
-    box(.5,.476,.5+s*.114,.66,.032,.29,0x35292a).rotation.x=s*.65
+    const roof=box(.5,.476,.5+s*.114,.66,.032,.29,0x35292a)
+    roof.rotation.x=s*.65
+    obstacles.push(roof)
     box(.5+s*.195,.108,.82,.018,.216,.018,wood)
   }
   box(.5,.217,.765,.437,.02,.2,wood,true)
   ignite(.4,.1,.76,.116)
   ignite(.63,.33,.74,.116)
   ignite(.735,.38,.698,.098)
-  ignite(.684,.494,.637,.09)
+  ignite(.676,.484,.728,.105)
   for(let j=0;j<11;j++)box(.5,.55-j*.016,.513+j*.021,.672,.009,.032,0x423232).rotation.x=.64
   for(let i=0;i<8;i++)box(.5,.415+i*.018,.5,.56,.018,.35-i*.042,wood)
   box(.5,.02,.774,.46,.04,.205,wood)
@@ -166,11 +184,21 @@ if(params.has('bench')){
   sync()
   nav.append(label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+((performance.now()-t)/20).toFixed(2)+' ms/frame')
 }else if(!params.has('manual')){
-  let last=0
+  let last=0,paused=false
+  const pause=document.createElement('button'),restart=document.createElement('button')
+  pause.textContent='Pause'
+  restart.textContent='Restart'
+  for(const button of [pause,restart]){
+    nav.append(button)
+  }
+  pause.onclick=()=>{
+    paused=!paused
+    pause.textContent=paused?'Play':'Pause'
+  }
+  restart.onclick=()=>{fire.reset();draw(0)}
+
   r.setAnimationLoop(t=>{
-    fire.update(Math.min(.1,(t-last)/1000))
+    if(!paused)draw(Math.min(.1,(t-last)/1000)/dt)
     last=t
-    gas.value=fire.texture
-  view.render(scene,camera)
   })
 }
