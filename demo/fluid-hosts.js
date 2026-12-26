@@ -50,6 +50,15 @@ export function coupe({mesh,box,obstacles,ignite}){
   }
   body.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   body.material.vertexColors=true
+  body.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 n=inverseTransformDirection(normal,viewMatrix);
+      vec3 r=reflect(normalize(vViewPosition),normal);
+      float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      outgoingLight+=vec3(.11,.145,.20)*edge*smoothstep(-.4,.75,n.y);
+      outgoingLight+=vec3(.056,.026,.008)*smoothstep(.82,.99,r.x)*edge;
+      #include <opaque_fragment>`)
+  }
   box(.5,.081,.5,.75,.062,.27,trim)
   obstacles.push({center:[.5,.091,.5],half:[.38,.058,.15]})
   function cabin(t,u){
@@ -69,7 +78,8 @@ export function coupe({mesh,box,obstacles,ignite}){
       box(x,(y+.14)/2,z+s*.014,.013,y-.135,.012,trim).rotation.x=-s*.32
     }
     box(.5,.057,.5+.148*s,.345,.028,.022,trim)
-    box(.5,.068,.5+.161*s,.348,.003,.003,0x848692)
+    box(.5,.068,.5+.161*s,.348,.004,.004,0x46494f)
+    for(const x of [.37,.62])box(x,.102,.5+.155*s,.002,.071,.003,trim).rotation.z=.15
     box(.566,.133,.5+.15*s,.033,.005,.008,0xa0a5a9)
     const mirror=mesh(new T.SphereGeometry(.02,12,8),paint,.382,.17,.5+.166*s)
     mirror.scale.set(1,.52,1.36)
@@ -77,6 +87,8 @@ export function coupe({mesh,box,obstacles,ignite}){
       const z=.5+.153*s
       mesh(new T.TorusGeometry(.062,.017,12,48),0x111215,x,.079,z).scale.z=1.6
       mesh(new T.CylinderGeometry(.051,.051,.035,36),0x292a30,x,.079,z).rotation.x=Math.PI/2
+      mesh(new T.CylinderGeometry(.012,.012,.044,16),0x6a6862,x,.079,z).rotation.x=Math.PI/2
+      mesh(new T.TorusGeometry(.056,.0014,6,40),0x373439,x,.079,z+.025*s)
       mesh(new T.TorusGeometry(.047,.003,6,40),0xb2ac9d,x,.079,z+.019*s)
       for(let j=0;j<10;j++){
         const a=j*Math.PI/5
@@ -94,8 +106,11 @@ export function coupe({mesh,box,obstacles,ignite}){
   obstacles.push({center:[.83,.247,.5],half:[.04,.011,.19]})
   box(.879,.098,.5,.021,.098,.28,paint)
   box(.892,.116,.5,.008,.035,.272,trim)
+  box(.893,.078,.5,.008,.028,.071,0x161719)
+  box(.898,.078,.5,.004,.021,.063,0x858174)
+  for(let i=0;i<7;i++)box(.901,.078,.478+i*.007,.003,.012,.003,trim)
   for(const s of [-1,1])for(let i=0;i<3;i++)
-    box(.897,.117,.5+s*(.067+i*.025),.005,.014,.022,0x850d04).material.emissive.set(0xce1305)
+    box(.897,.117,.5+s*(.067+i*.025),.005,.012,.018,0x850d04).material.emissive.set(0xce1305)
   for(let i=-5;i<=5;i++)box(.89,.042,.5+.023*i,.045,.02,.004,trim)
   ignite(.469,.182,.5,.139)
   ignite(.616,.207,.554,.123)
@@ -127,6 +142,14 @@ export function cottage({scene,box,obstacles,ignite}){
     part(0,0,0,.098,.133,.009,0x251812)
     const pane=part(0,0,.006,.081,.113,.005,0x3e1b09)
     pane.material.emissive.set(0xff5110).multiplyScalar(.36+randDust(315*x+53*z+6*y)*.71)
+    pane.material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        totalEmissiveRadiance*=vec3(1.,1.4,.63)*(.33+1.66*vPaneUv.y);
+      `)
+      shader.vertexShader='varying vec2 vPaneUv;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPaneUv=uv;')
+      shader.fragmentShader='varying vec2 vPaneUv;\n'+shader.fragmentShader
+    }
     for(const s of [-1,1]){
       part(s*.046,0,.011,.008,.135,.012,ivory)
       part(0,s*.064,.012,.109,.009,.02,ivory)
@@ -168,7 +191,8 @@ export function cottage({scene,box,obstacles,ignite}){
   ignite(.637,.33,.74,.132)
   ignite(.735,.38,.698,.12)
   ignite(.646,.484,.728,.107)
-  ignite(.16,.364,.59,.092,.12,1)
+  ignite(.16,.364,.59,.092,.18,.79)
+  ignite(.186,.375,.561,.059,.76,.14)
 }
 
 // A folded blade with a raised midrib and asymmetric tip.
@@ -182,16 +206,39 @@ function blade(){
   return g
 }
 
+// Build a small branching spray once and instance it at different scales.
+// Its projected silhouette comes from the leaves even at grazing angles.
+function spray(){
+  const vertices=[],faces=[]
+  for(let i=0;i<32;i++){
+    const angle=i*2.39996,radius=Math.sqrt((i+.5)/32)
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius
+    const y=.42-.93*radius*radius+.67*randDust(i+93)
+    const a=angle+randDust(i+17)*2.1
+    const dx=Math.cos(a)*.44,dz=Math.sin(a)*.44
+    const rise=.7*randDust(i+41)-.26
+    const j=vertices.length/3
+    vertices.push(x-dx,y-rise,z-dz,x+dz*.73,y+.17,z-dx*.73,
+      x+dx,y+rise,z+dz,x-dz*.73,y-.13,z+dx*.73)
+    faces.push(j,j+1,j+2,j,j+2,j+3)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  return g
+}
+
 export function grove({scene,mesh,rand}){
   const count=52
-  const foliage=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:1}),count*124)
+  const foliage=new T.InstancedMesh(spray(),new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide,shadowSide:T.FrontSide}),count*124)
   const o=new T.Object3D(),color=new T.Color()
   for(let i=0;i<count;i++){
     const x=rand()*7-3,z=-rand()*2.2-.15,h=.18+rand()**1.6*.94
-    mesh(new T.CylinderGeometry(.009,.036,h,7),0x241d1c,x,h*.5,z)
+    mesh(new T.CylinderGeometry(.005,h*.026,h,7),0x241d1c,x,h*.5,z)
     for(let k=0;k<4;k++){
       const dx=rand()-.5,dz=rand()-.5
-      const limb=mesh(new T.CylinderGeometry(.004,.016,h*.51,6),0x27201f,x+h*dx*.24,h*.65,z+h*dz*.24)
+      const limb=mesh(new T.CylinderGeometry(.002,.011,h*.51,6),0x27201f,x+h*dx*.24,h*.65,z+h*dz*.24)
       limb.rotation.set(dz,0,-dx)
       for(let j=0;j<31;j++){
         const d=rand()*.21*h,a=rand()*6.28
@@ -206,25 +253,12 @@ export function grove({scene,mesh,rand}){
       }
     }
   }
-  // Small satellite clusters break the contour of larger boughs.
-  const tips=new T.InstancedMesh(foliage.geometry,foliage.material,foliage.count*2)
-  const matrix=new T.Matrix4(),center=new T.Vector3(),extent=new T.Vector3()
-  for(let i=0;i<tips.count;i++){
-    foliage.getMatrixAt(i>>1,matrix)
-    matrix.decompose(center,o.quaternion,extent)
-    const a=6.28*randDust(i+1)
-    o.position.set(center.x+extent.x*Math.cos(a),center.y+extent.y*randDust(i*3),center.z+extent.z*Math.sin(a))
-    o.scale.copy(extent).multiplyScalar(.16+.32*randDust(i+617))
-    o.updateMatrix()
-    tips.setMatrixAt(i,o.matrix)
-    tips.setColorAt(i,color.setHSL(.21,.32,.022+.04*randDust(i+61)))
-  }
-  scene.add(foliage,tips)
-  const brush=new T.InstancedMesh(new T.IcosahedronGeometry(1),foliage.material,1300)
+  scene.add(foliage)
+  const brush=new T.InstancedMesh(foliage.geometry,foliage.material,1300)
   for(let j=0;j<brush.count;j++){
     const x=rand()*8-3.5,h=.028+rand()**2*.134
     o.position.set(x,h*.32,-.23-1.6*rand())
-    o.scale.set(h*1.3,h,h)
+    o.scale.set(h*1.45,h*.91,h)
     o.rotation.set(rand(),rand(),rand())
     o.updateMatrix()
     brush.setMatrixAt(j,o.matrix)

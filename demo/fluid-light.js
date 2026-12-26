@@ -73,7 +73,11 @@ export function asphalt(renderer,ground,camera,scene,view){
       float lod=mix(3.2,.65,wet);
       vec3 mirror=textureLod(reflectionMap,uv,lod).rgb;
       float grazing=pow(1.-max(0.,dot(normalize(cameraPosition-road),vec3(0,1,0))),3.);
-      outgoingLight=outgoingLight*(.88+.22*grit)+mirror*(.085+wet*.87)*(.43+grazing);
+      vec2 car=abs(road.xz-.5);
+      float contact=length((car-vec2(.245,.153))*vec2(13.,20.));
+      float chassis=length(max(car-vec2(.277,.109),vec2(0)));
+      float occlusion=(1.-.84*exp(-contact*contact))*(.25+.75*smoothstep(0.,.122,chassis));
+      outgoingLight=(outgoingLight*(.9+.2*grit)+mirror*(.085+wet*.87)*(.43+grazing))*occlusion;
       #include <opaque_fragment>`)
   }
   return ()=>{
