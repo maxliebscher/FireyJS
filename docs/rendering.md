@@ -243,3 +243,91 @@ Call `prepareFireSound(context)` once before making a voice. It resolves to `tru
 | `breath`, `quench`, `catch` | Air across a wick, water on hot fuel, or the rush as fuel lights |
 
 Every sound is synthesized at runtime or rendered from the same functions for the film. There are no third-party recordings or sampled room responses.
+
+## Fluid fire
+
+Use `fireyjs/flow` for the typed entry point. The same factories are exported at the root. This option needs a Three.js WebGLRenderer with WebGL 2 and EXT_color_buffer_float. The existing WebGPU materials share a limited straight-line fragment kernel translator. It does not cover multiple render targets, pressure feedback or this depth compositor. There is no WebGPU solver or silent fallback. The other scene paths keep their original backends.
+
+```js
+import { Vector3 } from 'three'
+import { createFluidFire, createFluidView, createIgnition, bakeFluid, playFluid } from 'fireyjs/flow'
+
+const domain = { origin: new Vector3(-2, 0, -2), edge: 4 }
+const fire = createFluidFire(renderer, {
+  ...domain, seed: 47, quality: 'medium', wind: new Vector3(.3, 0, 0),
+  sources: [{ center: [.45, .15, .55], radius: .09, power: 1 }],
+  obstacles: [{ center: [.5, .31, .5], half: [.11, .03, .15] }]
+})
+scene.add(fire.light)
+fire.light.position.set(0, .9, 0)
+const view = createFluidView(renderer, fire, domain)
+
+function frame(secondsSinceLastFrame) {
+  fire.update(secondsSinceLastFrame)
+  view.render(scene, camera)
+}
+// On teardown
+// view.dispose()
+// fire.dispose()
+```
+
+The domain is an axis-aligned cube from the world-space minimum `origin` with side `edge` (defaults zero vector and 1). Shape coordinates, radii, half extents and ignition reach are fractions of that edge. Use boxes or spheres. Give thin box obstacles at least one cell of thickness. Solids use cell centres. Mesh obstacles use triangle/voxel intersection at construction and cover the surface only. Pass individual static Mesh objects with triangle BufferGeometry. Skinning, instances, displacement and moving solids are unsupported. Leave open cells around emitters. Set source `power` and `smoke` from zero to one (defaults 1 and 0). Wind is a mutable acceleration bias in domain widths per second squared.
+
+```js
+const spread = createIgnition(hostMesh, [
+  { position: [0, .1, 0], temperature: 2, fuel: 8 },
+  { position: [0, .35, 0], threshold: .6, fuel: 12, radius: .06 }
+], { ...domain, reach: .15 })
+const active = createFluidFire(renderer, { ...domain, spread })
+```
+
+Supply points sampled on the host in its local frame. Their world positions are frozen at creation. Initial heat defaults to zero. A burning neighbour contributes heat per second weighted by one minus distance divided by reach. Threshold defaults to 1, fuel to 12 seconds, radius to .055 and reach to .12. The graph uses proximity, so points across a narrow gap can ignite. Heat is a graph state independent of gas temperature. Inspect `spread.points` for heat, remaining fuel and power. Each solver owns its spread clock.
+
+### Simulation and playback
+
+The fixed step is 1/30 s. Each update runs all elapsed steps. Clamp long pauses in the application if real time can slip. A semi-Lagrangian backtrace carries velocity and three scalars through a tiled z atlas with bilinear xy sampling and manual z interpolation. Curl confinement, buoyancy, drag, wind and source agitation act before a divergence pass and warm-started Jacobi pressure solve. Projection blocks inward velocity. The reaction consumes fuel, heats gas and produces soot. Cooling and soot decay continue above the source. This collocated grid is dissipative. Advection and projection are approximate and do not guarantee global mass conservation. Thin diagonal barriers and under-resolved vents need inspection.
+
+`reset()` clears history. Live `seek(seconds)` replays from zero for backwards jumps. Repeatability assumes the same device, seed, unchanged inputs and renderer state. For scrubbing or repeated shots, bake offline from the current state.
+
+```js
+fire.seek(2)
+const clip = bakeFluid(renderer, fire, 90, 2)
+const player = playFluid(clip, { loop: true })
+const playback = createFluidView(renderer, player, domain)
+player.seek(1.25)
+playback.render(scene, camera)
+// Replace the live light with player.light at the same position for playback.
+// Dispose playback and player separately when done.
+```
+
+Capture advances the live solver by (count − 1) × stride steps. It synchronously reads two quantized channels per voxel plus a brightness value per frame. Default stride 2 gives 15 fps. Retain the returned typed arrays and metadata. The player uploads one atlas per frame change, reuses its buffer, holds the final frame by default and wraps in loop mode. There is no seam blending or fluid simulation on playback. Choose matching endpoints. Clips omit velocity and fuel and cannot resume simulation.
+
+The view renders the opaque scene into a linear colour and depth target. Use a standard perspective camera and conventional depth, full viewport, no XR or logarithmic depth. Marching stops softly at the reconstructed surface. A stable substep jitter and four depth-weighted taps reconstruct half resolution. Emission uses a three-wavelength Wien approximation with artistic exposure. Soot attenuates the view and five downward lighting samples. This approximates single scattering. A small spatial distortion responds to the advected gas and adds detail below grid scale. The point light follows a smoothed estimate of injected power, including the same seeded harmonics as the shader. Position it in the scene. It does not measure rendered luminance or cast shadows by default.
+
+### Lab and cost
+
+Append a query to the lab root. Append `&bench&width=320&height=240` to print the WebGL renderer string and synchronized wall milliseconds per frame, or omit dimensions for window resolution.
+
+| Study | Low | Medium | High |
+| --- | --- | --- | --- |
+| Vehicle | `?fluid=vehicle&quality=low` | `?fluid=vehicle&quality=medium` | `?fluid=vehicle&quality=high` |
+| House | `?fluid=house&quality=low` | `?fluid=house&quality=medium` | `?fluid=house&quality=high` |
+| Tree | `?fluid=tree&quality=low` | `?fluid=tree&quality=medium` | `?fluid=tree&quality=high` |
+
+| Level | Grid | Atlas | Pressure iterations | Draws per step | Samples per edge | Solver GPU MiB | Clip KiB/frame |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Low | 24³ | 120² | 6 | 10 | 48 | 0.93 | 27 |
+| Medium | 40³ | 280² | 10 | 14 | 80 | 5.08 | 125 |
+| High | 64³ | 512² | 16 | 20 | 128 | 17.00 | 512 |
+
+Estimates include eight RGBA16F attachments and one RGBA8 mask with atlas padding. Add about 14 bytes per output pixel for colour, depth and half-resolution volume, plus scene assets, driver overhead and framebuffer. CPU mask storage is four bytes per atlas pixel, doubled for spread. Clip sizes exclude four bytes per frame for lighting and fixed metadata. Playback needs one RGBA8 atlas on CPU and GPU. Baking adds a temporary RGBA8 target and readback buffer. The view adds two full-screen draws and one scene render.
+
+Measured mean wall time in ms/frame, Chromium with ANGLE Vulkan SwiftShader Device (Subzero), 320 × 240, one simulation step and one complete render per frame. Each run warmed up for four steps, synchronized with a one-pixel read, then timed 20 frames including the final read. This samples startup fire, before the crown is fully lit. These are single software runs on a shared cloud CPU. Some high runs overlapped other checks. Timing varies substantially with contention.
+
+| Study | Low | Medium | High |
+| --- | ---: | ---: | ---: |
+| Vehicle | 111.07 | 350.36 | 825.69 |
+| House | 130.61 | 310.66 | 1497.81 |
+| Tree | 142.98 | 282.07 | 1295.34 |
+
+Hardware GPU times, isolated GPU timestamps, peak driver memory, bake throughput and playback times are unmeasured. Use the benchmark query on the target device. The browser test checks cold-field stability, quantized repeatability across different update schedules, sealed-wall transport, resource counts and disposal. Node tests check source fuel accounting and reuse of pass objects and storage. These checks do not prove zero JavaScript allocations inside Three.js or the driver.
