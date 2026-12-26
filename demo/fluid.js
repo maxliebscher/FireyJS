@@ -81,7 +81,7 @@ export async function launch(){
   if(vehicle)coupe(kit)
   else if(tree)({spread,animate}=oak(kit))
   else cottage(kit)
-  const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
+  const fire=createFluidFire(r,{quality,sources,obstacles,spread,cooling:tree?.122:undefined,wind:new T.Vector3(.38,0,0)})
   batchTrim(scene,ground)
   const view=createFluidView(r,fire)
   scene.add(fire.light)

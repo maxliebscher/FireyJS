@@ -48,7 +48,7 @@ export function atlas(n,h=n,cols=Math.ceil(Math.sqrt(n))){
 
 const common=`
 uniform sampler2D speed,gas,source,aux,pressure;
-uniform float time,seed;
+uniform float time,seed,retention;
 uniform vec3 wind;
 layout(location=0) out highp vec4 result;
 vec4 at(sampler2D t,vec3 p){return texelFetch(t,ivec2(uv(clamp(p,vec3(0),grid-1.))*sheet),0);}
@@ -115,7 +115,7 @@ void main(){
   g.y=min(1.,g.y+.255*feed);
   float burn=min(g.y,.038*smoothstep(.15,.55,g.x+feed));
   g.y-=burn;
-  g.x=min(1.25,max(0.,g.x*.951-.006)+burn*1.39+.32*feed+.05*s.g);
+  g.x=min(1.25,max(0.,g.x*retention-.006)+burn*1.39+.32*feed+.05*s.g);
   // Do not replicate soot into the domain through the floor.
   g.z=min(1.,g.z*.991*smoothstep(-.5,N*.12,p.y)+burn*.68+.15*s.g);
   u+=N*(vec3(.003*feed*sin(phase+time*9.),.0038*g.x,.003*feed*cos(phase-time*7.)+.009*s.g)+wind/900.);
@@ -136,9 +136,9 @@ const project=`
   result=vec4(solid(p)?vec3(0):clamp(u,-.046*N,.046*N),0);
 `
 
-export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(),sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
+export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind=new Vector3(),sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
   if(!renderer.isWebGLRenderer||!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Fluid fire requires WebGL 2 and floating point targets')
-  if(!Object.hasOwn(fluidLevels,quality)||!(edge>0))throw RangeError('Invalid fluid domain')
+  if(!Object.hasOwn(fluidLevels,quality)||!(edge>0)||!Number.isFinite(cooling)||cooling<0||cooling>1)throw RangeError('Invalid fluid domain')
   const [n,iterations,samples,h,cols]=fluidLevels[quality]
   const size=n*cols, rows=h*n/cols
   const data=new Uint8Array(size*rows*4)
@@ -200,7 +200,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
   const refresh=new Float32Array(2)
   const uniforms={drift:{value:forward.texture},forwardGas:{value:forward.textures[1]},
     refresh:{value:refresh},coordA:{value:null},coordB:{value:null},speed:{value:velocity.texture},gas:{value:null},source:{value:source},aux:{value:aux.texture},
-    pressure:{value:null},time:{value:0},seed:{value:seed},wind:{value:wind}}
+    pressure:{value:null},time:{value:0},seed:{value:seed},retention:{value:1-cooling},wind:{value:wind}}
   const shader=atlas(n,h,cols)+common
   const make=(body,name)=>pass(uniforms,shader+'void main(){'+body+'}',name)
   const diff=make(differences,'Curl / divergence'),move=pass(uniforms,shader+transport,'React and correct')
