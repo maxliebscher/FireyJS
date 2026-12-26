@@ -176,3 +176,42 @@ test('camera passes have explicit LOD, no nested march and alternating coordinat
   view.dispose()
   fire.dispose()
 })
+
+test('house jets align with openings and leave the right ground-floor pane closed',async()=>{
+  const {cottage}=await import('../demo/fluid-hosts.js')
+  const sources=[],obstacles=[]
+  cottage({sources,obstacles,box(x,y,z,w,h,d,c,solid){
+    if(solid)obstacles.push({center:[x,y,z],half:[w/2,h/2,d/2]})
+    return {rotation:{}}
+  }})
+  const blocked=(...point)=>obstacles.some(o=>o.half&&point.every((v,i)=>Math.abs(o.center[i]-v)<o.half[i]))
+  assert.ok(blocked(.682,.1,.677))
+  assert.ok(blocked(.5,.2,.677))
+  assert.equal(sources.length,6)
+  for(const {center:[x,y,z],jet,smoke} of sources){
+    assert.ok(!blocked(x,y,z))
+    if(smoke)assert.ok(jet[0]<0&&!blocked(.22,y,z))
+    else assert.ok(jet[1]>0&&z<.677&&!blocked(x,y,.677))
+  }
+})
+
+test('one low ignition reaches the oak crown by ten seconds',async()=>{
+  const {grove,oak}=await import('../demo/fluid-hosts.js')
+  const {Scene}=await import('three')
+  let state=47
+  const kit={scene:new Scene(),mesh:()=>({rotation:{set(){}}}),
+    rand:()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)}
+  grove(kit)
+  const {spread}=oak(kit)
+  const active=()=>spread.points.filter(p=>p.power)
+  assert.equal(active().length,1)
+  assert.ok(active()[0].center[1]<.1)
+  for(let i=1;i<=300;i++){
+    spread.step(1/30)
+    if(i===60)assert.ok(active().length<5)
+    if(i===180)assert.ok(active().length>5&&active().length<spread.points.length/2)
+  }
+  assert.equal(active().length,spread.points.length)
+  spread.reset()
+  assert.equal(active().length,1)
+})

@@ -34,7 +34,7 @@ try{
     const empty=bakeFluid(r,cold,1).frames.every(v=>v===0)
     cold.dispose()
     const f=createFluidFire(r,{
-      quality:"preview",sources:[{center:[.5,.18,.5],radius:.12}],
+      quality:"preview",gusts:.235,sources:[{center:[.5,.18,.5],radius:.12,jet:[-.4,.3]}],
       obstacles:[{center:[.5,.4,.5],half:[.5,.035,.5]}]
     })
     f.update(.5)
@@ -67,6 +67,18 @@ try{
   assert.equal(results.above,0)
   assert.equal(results.gl,0)
   assert.equal(results.initial,results.final)
+  if(process.argv.includes('--bench')){
+    for(const id of ['vehicle','house','tree']){
+      await page.goto(built.url+'?quality=low&width=320&height=240&bench=3&fluid='+id,{timeout:120000})
+      await page.waitForFunction(()=>window.fluid?.measurement,null,{timeout:120000})
+      const {grid,label,wall}=await page.evaluate(()=>fluid.measurement)
+      console.log(id,label,grid,wall,'ms/frame')
+      assert.deepEqual(grid,[64,96,64])
+      assert.ok(label&&wall>0)
+      const readout=await page.locator('nav').textContent()
+      assert.ok(readout.includes(label)&&readout.includes(grid.join('×'))&&readout.includes('ms/frame'))
+    }
+  }
   if(process.argv.includes('--high')){
     for(const id of ['vehicle','house','tree']){
       const start=Date.now()
@@ -87,10 +99,10 @@ try{
   if(process.argv.includes('--frames')){
     await mkdir('test-results/flow',{recursive:true})
     for(const id of ['vehicle','house','tree']){
-      await page.goto(base.replace('preview','low').replace('320','640').replace('240','420')+id+'&manual')
+      await page.goto(base.replace('preview','low').replace('320','1920').replace('240','1080')+id+'&manual')
       await page.waitForFunction(()=>window.fluid,null,{timeout:120000})
       let last=0
-      for(const frame of id==='tree'?[30,150,300]:[24,48,78]){
+      for(const frame of [60,180,360]){
         const url=await page.evaluate(n=>{fluid.draw(n);return fluid.r.domElement.toDataURL()},frame-last)
         await writeFile('test-results/flow/'+id+frame+'.png',Buffer.from(url.split(',')[1],'base64'))
         last=frame
