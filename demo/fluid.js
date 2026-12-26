@@ -12,10 +12,19 @@ const r=new T.WebGLRenderer({preserveDrawingBuffer:params.has('manual')})
 document.body.innerHTML='<nav class="flow"><strong>FireyJS</strong></nav>'
 document.body.append(r.domElement)
 const nav=document.querySelector('nav')
-for(const key of ['vehicle','house','tree',...Object.keys(fluidLevels),'lab']){
+for(const key of ['vehicle','house','tree','low','medium','high','lab']){
   const level=key in fluidLevels
   nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('bench')?'&bench':''))+'">'+key+'</a>'
 }
+const status=document.createElement('pre')
+status.style.cssText='position:fixed;top:8px;left:8px;background:#100b09db;padding:10px;max-height:70vh;overflow:auto'
+document.body.append(status)
+const gl=r.getContext()
+const parallel=gl.getExtension('KHR_parallel_shader_compile')
+status.textContent=parallel?'Compiling in parallel…':'Preparing fire…'
+const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+await paint()
+await paint()
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
 const vehicle=id==='vehicle',tree=id==='tree'
 scene.background=new T.Color(vehicle?0x142034:0x584961)
@@ -140,7 +149,7 @@ const gas={value:fire.texture}
 ground.material.onBeforeCompile=shader=>{
   shader.uniforms.gas=gas
   shader.vertexShader='varying vec3 road;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroad=(modelMatrix*vec4(position,1.)).xyz;')
-  shader.fragmentShader='varying vec3 road;uniform sampler2D gas;\n'+atlas(fire.n)+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='varying vec3 road;uniform sampler2D gas;\n'+atlas(fire.n,fire.h,fire.size/fire.n)+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float grit=fract(sin(dot(floor(road.xz*640.),vec2(17.3,93.1)))*4781.);
     outgoingLight*=.78+.24*grit;
     vec3 ray=reflect(normalize(road-cameraPosition),vec3(0,1,0));
@@ -172,7 +181,18 @@ function draw(steps){
   gas.value=fire.texture
   view.render(scene,camera)
 }
-window.fluid={draw,fire,r,scene,camera}
+const timings=[]
+function report(name,ms){
+  timings.push({name,ms})
+  if(params.has('compile'))status.textContent+='\n'+name+' '+ms.toFixed(1)+' ms'
+}
+const start=performance.now()
+await Promise.all([fire.compile(report),view.compile(report),r.compileAsync(scene,camera).then(()=>report('Scene',performance.now()-start))])
+draw(0)
+if(!params.has('compile'))status.remove()
+else status.textContent+='\nFirst draw submitted in '+(performance.now()-start).toFixed(1)+' ms'
+window.fluid={draw,fire,r,scene,camera,timings}
+document.body.dataset.ready='true'
 if(params.has('bench')){
   const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
   const label=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
@@ -198,7 +218,7 @@ if(params.has('bench')){
   restart.onclick=()=>{fire.reset();draw(0)}
 
   r.setAnimationLoop(t=>{
-    if(!paused)draw(Math.min(.1,(t-last)/1000)/dt)
+    if(!paused)draw(Math.min(.067,(t-last)/1000)/dt)
     last=t
   })
 }

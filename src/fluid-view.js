@@ -1,110 +1,201 @@
-import { DepthTexture, HalfFloatType, Matrix4, Vector2, Vector3, WebGLRenderTarget } from 'three'
+import { DepthTexture, HalfFloatType, Matrix4, Vector2, Vector3, WebGLRenderTarget,
+  Data3DTexture, LinearFilter, RepeatWrapping } from 'three'
 import { atlas,pass } from './fluid.js'
 
+// Periodic curl of a seeded vector potential. Interpolation smooths the
+// finite differences. The lookup domain travels with the gas.
+function eddies(){
+  const n=32,data=new Uint8Array(4*n**3),potential=new Float32Array(data.length)
+  let seed=117
+  for(let i=0;i<data.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    potential[i]=seed/4294967296
+  }
+  for(let i=0;i<n**3;i++){
+    const x=i%n,y=Math.floor(i/n)%n,z=Math.floor(i/n/n)
+    function sample(a,b,c,k){return potential[4*((a&31)+32*((b&31)+32*(c&31)))+k]}
+    const dx=k=>sample(x+1,y,z,k)-sample(x-1,y,z,k)
+    const dy=k=>sample(x,y+1,z,k)-sample(x,y-1,z,k)
+    const dz=k=>sample(x,y,z+1,k)-sample(x,y,z-1,k)
+    data[4*i]=128+63*(dy(2)-dz(1))
+    data[4*i+1]=128+63*(dz(0)-dx(2))
+    data[4*i+2]=128+63*(dx(1)-dy(0))
+  }
+  const map=new Data3DTexture(data,n,n,n)
+  map.wrapS=map.wrapT=map.wrapR=RepeatWrapping
+  map.magFilter=map.minFilter=LinearFilter
+  map.needsUpdate=true
+  return map
+}
+
+// Coarser xy raster with the same tile boundaries, so both lookups share uv().
+const lighting=`
+uniform sampler2D gas;
+uniform float temperatureScale,stride;
+uniform int taps;
+out vec4 result;
+void main(){
+  vec2 xy=gl_FragCoord.xy*stride;
+  vec3 q=vec3(mod(xy,grid.xy)-.5,dot(floor(xy/grid.xy),vec2(1,W)));
+  vec3 toward=vec3(.5*N-q.x,-N,.5*N-q.z)*.035;
+  float tau=0.,hot=0.,sky=0.;
+  for(int j=1;j<=taps;j++){
+    vec3 g=field(gas,q+toward*float(j)).xyz;
+    float t=g.x*temperatureScale;
+    hot+=exp(-tau)*t*t;
+    tau+=g.z*(1.-smoothstep(.38,1.,t))*.93;
+    sky+=field(gas,q+vec3(.019,.032,-.01)*N*float(j)).z;
+  }
+  result=vec4(hot,exp(-.65*sky),exp(-tau),1.);
+}`
+
 const march=`
-uniform sampler2D gas,depthMap;
+uniform sampler2D gas,depthMap,illumination,coordA,coordB;
+uniform highp sampler3D curlMap;
 uniform mat4 rays;
 uniform vec3 eye,origin;
 uniform vec2 resolution;
-uniform float edge,temperatureScale;
+uniform float edge,temperatureScale,blend,ds;
+uniform int limit;
 out vec4 result;
-// Wien approximation to Planck radiance at 650, 550 and 450 nm.
 vec3 flame(float t){
-  float k=1100.+1450.*t;
-  return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*3.1;
+  float k=1000.+1650.*t;
+  return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*4.2;
 }
+vec3 curl(vec3 coord){return textureLod(curlMap,coord*1.8,0.).xyz*2.-1.;}
 void main(){
   vec2 st=gl_FragCoord.xy/resolution;
-  vec4 hit=rays*vec4(st*2.-1.,texture(depthMap,st).r*2.-1.,1.);
+  vec4 hit=rays*vec4(st*2.-1.,textureLod(depthMap,st,0.).r*2.-1.,1.);
   vec3 start=(eye-origin)/edge, end=(hit.xyz/hit.w-eye)/edge;
-  vec3 dir=normalize(end), a=-start/dir,b=(1.-start)/dir;
+  vec3 dir=normalize(end), a=-start/dir,b=(grid/N-start)/dir;
   vec3 lo=min(a,b),hi=max(a,b);
   float nearT=max(0.,max(lo.x,max(lo.y,lo.z)));
   float farT=min(length(end),min(hi.x,min(hi.y,hi.z)));
-  float ds=1./float(STEPS);
   float t=nearT+ds*(.25+.5*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))));
   vec3 rgb=vec3(0);
   float trans=1.;
-  for(int i=0;i<STEPS*2;i++,t+=ds){
+  for(int i=0;i<limit;i++,t+=ds){
     if(t>=farT||trans<.008)break;
     vec3 p=start+t*dir;
     vec3 q=p*N-.5;
     vec3 g=field(gas,q).xyz;
-    if(g.x+g.z>.001){
-      vec3 a=p*43.+vec3(g.z,g.x*temperatureScale,0.)*4.;
-      vec3 fold=sin(a.yzx+sin(a.zxy))*cos(a.zxy*.67)+.42*sin(a*2.7+a.yzx);
-      g=field(gas,q+fold*N*.028).xyz;
-    }
     if(g.x+g.z<.004)continue;
-    vec3 border=min(p,1.-p);
-    float fade=smoothstep(0.,.16,min(border.x,border.z))*pow(smoothstep(0.,.37,1.-p.y),3.)*smoothstep(0.,ds*1.5,farT-t);
-    float hot=smoothstep(.26,1.08,g.x*temperatureScale);
+    #ifdef LIVE_FLOW
+      vec3 a=curl(field(coordA,q).xyz);
+      vec3 b=curl(field(coordB,q).xyz);
+      vec3 detail=mix(b,a,blend);
+      q+=detail*(.052*N);
+      g=field(gas,q).xyz;
+      g.x*=1.+detail.y*.32;
+    #endif
+    vec3 border=min(p,grid/N-p);
+    float fade=smoothstep(0.,.09,min(border.x,border.z))*smoothstep(0.,.24,H/N-p.y)*smoothstep(0.,ds*1.5,farT-t);
+    float hot=smoothstep(.35,1.08,g.x*temperatureScale);
     float soot=g.z*(1.-hot);
-    float shadow=0.,light=0.;
-    if(soot>.01){
-      for(int j=1;j<=5;j++){
-        vec3 h=field(gas,q-vec3(0.,float(j)*N*.045,0.)).xyz;
-        light+=temperatureScale*temperatureScale*h.x*h.x*exp(-shadow);
-        shadow+=h.z*.85;
-      }
-    }
-    vec3 scatter=vec3(.019,.022,.03)*exp(-shadow)+vec3(.23,.025,.002)*light;
-    float density=soot*22.+hot*9.;
+    vec3 l=field(illumination,q).xyz;
+    vec3 scatter=vec3(.025,.028,.039)*l.y+vec3(.24,.021,.001)*l.x;
+    float density=soot*24.+hot*12.;
     float opacity=1.-exp(-density*ds*fade);
-    rgb+=trans*opacity*(flame(hot)*hot*9.+scatter*soot*22.)/max(.001,density);
+    rgb+=trans*opacity*(flame(hot)*hot*12.+scatter*soot*24.)/max(.001,density);
     trans*=1.-opacity;
   }
   result=vec4(rgb,trans);
 }`
+
+const blur=`
+uniform sampler2D inputMap;
+uniform vec2 axis,blurSize;
+uniform int radius;
+out vec4 result;
+void main(){
+  vec2 st=gl_FragCoord.xy/blurSize;
+  vec3 sum=vec3(0);
+  float weight=0.;
+  for(int i=-radius;i<=radius;i++){
+    float f=float(i)/float(radius);
+    float w=exp(-3.*f*f);
+    sum+=w*textureLod(inputMap,st+axis*f,0.).rgb;
+    weight+=w;
+  }
+  result=vec4(sum/weight,1.);
+}`
+
 const compose=`
-uniform sampler2D medium,depthMap,backgroundMap;
+uniform sampler2D medium,depthMap,backgroundMap,glow;
 uniform vec2 resolution,screen;
 void main(){
   vec2 st=gl_FragCoord.xy/screen;
-  float d=texture(depthMap,st).r;
+  float d=textureLod(depthMap,st,0.).r;
   vec4 sum=vec4(0);
   float total=0.;
   vec2 pos=st*resolution-.5;
-  for(int i=0;i<2;i++)for(int j=0;j<2;j++){
-    vec2 uv=(floor(pos)+vec2(i,j)+.5)/resolution;
-    vec2 f=1.-abs(pos-floor(pos)-vec2(i,j));
-    float diff=(texture(depthMap,uv).r-d)/max(.00001,1.-d);
+  for(int i=0;i<4;i++){
+    vec2 uv=(floor(pos)+vec2(i%2,i/2)+.5)/resolution;
+    vec2 f=1.-abs(pos-floor(pos)-vec2(i%2,i/2));
+    float diff=(textureLod(depthMap,uv,0.).r-d)/max(.00001,1.-d);
     float w=f.x*f.y/(1.+1200.*diff*diff);
-    sum+=w*texture(medium,uv);
+    sum+=w*textureLod(medium,uv,0.);
     total+=w;
   }
   sum/=total;
-  gl_FragColor=vec4(sum.rgb+sum.a*texture(backgroundMap,st).rgb,1.);
+  vec3 color=sum.rgb+sum.a*textureLod(backgroundMap,st,0.).rgb+.115*textureLod(glow,st,0.).rgb;
+  gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
 
 export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
   const sceneMap=new WebGLRenderTarget(1,1,{type:HalfFloatType,depthTexture:new DepthTexture(1,1)})
-  const medium=new WebGLRenderTarget(1,1,{type:HalfFloatType,depthBuffer:false})
+  const target=(w=1,h=1)=>new WebGLRenderTarget(w,h,{type:HalfFloatType,depthBuffer:false})
+  const stride=fire.n<48?2:4
+  const medium=target(),light=target(fire.size/stride,fire.rows/stride),blurX=target(),blurY=target()
+  const noise=eddies()
   const u={temperatureScale:{value:fire.temperatureScale??1},eye:{value:new Vector3()},origin:{value:origin},edge:{value:edge},gas:{value:null},
+    coordA:{value:null},coordB:{value:null},blend:{value:0},curlMap:{value:noise},
+    ds:{value:1/fire.samples},limit:{value:3*fire.samples},taps:{value:8},stride:{value:stride},illumination:{value:light.texture},
+    inputMap:{value:null},radius:{value:8},axis:{value:new Vector2()},blurSize:{value:new Vector2()},glow:{value:blurY.texture},
     rays:{value:new Matrix4()},resolution:{value:new Vector2()},screen:{value:new Vector2()},
     depthMap:{value:sceneMap.depthTexture},backgroundMap:{value:sceneMap.texture},medium:{value:medium.texture}}
-  const volume=pass(u,atlas(fire.n)+'\n#define STEPS '+fire.samples+'\n'+march)
-  const composite=pass(u,'out vec4 displayColor;\n#define gl_FragColor displayColor\n'+compose)
+  const prefix=atlas(fire.n,fire.h,fire.size/fire.n)+'\n'
+  const illuminate=pass(u,prefix+lighting,'Smoke lighting')
+  const volume=pass(u,prefix+(fire.coordA?'#define LIVE_FLOW\n':'')+march,'March')
+  const bloom=pass(u,blur,'Bloom')
+  const composite=pass(u,'out vec4 displayColor;\n#define gl_FragColor displayColor\n'+compose,'Composite')
+  const passes=[illuminate,volume,bloom,composite]
   return {
+    compile(report=()=>{}){return Promise.all(passes.map(p=>p.compile(renderer,report)))},
     render(scene,camera){
       const prev=renderer.getRenderTarget()
       const w=prev?.width??renderer.domElement.width,h=prev?.height??renderer.domElement.height
       sceneMap.setSize(w,h)
       medium.setSize(Math.ceil(w/2),Math.ceil(h/2))
-      u.screen.value.set(w,h,0)
-      u.resolution.value.set(medium.width,medium.height,0)
+      blurX.setSize(Math.ceil(w/6),Math.ceil(h/6))
+      blurY.setSize(blurX.width,blurX.height)
+      u.blurSize.value.set(blurX.width,blurX.height)
+      u.screen.value.set(w,h)
+      u.resolution.value.set(medium.width,medium.height)
       u.gas.value=fire.texture
+      u.coordA.value=fire.coordA
+      u.coordB.value=fire.coordB
+      u.blend.value=fire.blend
       try{
+        illuminate.draw(renderer,light)
         renderer.setRenderTarget(sceneMap)
         renderer.render(scene,camera)
         u.eye.value.setFromMatrixPosition(camera.matrixWorld)
         u.rays.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
         volume.draw(renderer,medium)
+        u.inputMap.value=medium.texture
+        u.axis.value.set(.106*h/w,0)
+        bloom.draw(renderer,blurX)
+        u.inputMap.value=blurX.texture
+        u.axis.value.set(0,.106)
+        bloom.draw(renderer,blurY)
         composite.draw(renderer,prev)
       }finally{renderer.setRenderTarget(prev)}
     },
-    dispose(){sceneMap.dispose();medium.dispose();volume.dispose();composite.dispose()}
+    dispose(){
+      for(const t of [sceneMap,medium,light,blurX,blurY,noise,...passes])t.dispose()
+    }
   }
 }
