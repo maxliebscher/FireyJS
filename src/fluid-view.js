@@ -114,7 +114,7 @@ void main(){
     float soot=g.z*(1.-burning)*smoothstep(.025,.19,g.z)*(.34+1.72*aged);
     vec3 l=field(illumination,q).xyz;
     vec3 scatter=vec3(.014,.011,.012)*l.y+vec3(.115,.014,.001)*l.x*(.12+.88*l.z);
-    float extinction=soot*34.;
+    float extinction=soot*(34.*growth*growth);
     float fire=burning*(10.+26.*hot);
     float density=extinction+fire;
     float opacity=1.-exp(-density*ds*fade);
