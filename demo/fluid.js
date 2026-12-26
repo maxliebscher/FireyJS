@@ -87,9 +87,10 @@ export async function launch(){
   const local=shape=>({...shape,center:[shape.center[0],shape.center[1],shape.center[2]-origin.z]})
   const fire=createFluidFire(r,{quality,origin,sources:sources.map(local),
     obstacles:obstacles.map(o=>o.isMesh?o:local(o)),spread,
+    ignitionDuration:vehicle?1.32:tree?.48:1.04,
     cooling:tree?.087:id==='house'?.032:.055,wind:new T.Vector3(.028,0,0),gusts:.235})
   batchTrim(scene,ground)
-  const view=createFluidView(r,fire,{origin,smokeHeight:vehicle?.435:tree?.78:.675})
+  const view=createFluidView(r,fire,{origin,smokeHeight:vehicle?.415:tree?.78:.66})
   scene.add(fire.light)
   fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
   camera.position.set(vehicle?1.32:tree?-.24:-.145,vehicle?.365:.445,vehicle?1.82:tree?1.99:2.24)
@@ -109,7 +110,7 @@ export async function launch(){
   function draw(steps){
     time+=steps*dt
     fire.update(steps*dt)
-    if(vehicle)view.growth=T.MathUtils.smoothstep(time,0,1.85)
+    view.growth=.38+.62*T.MathUtils.smoothstep(time,0,vehicle?1.65:tree?.65:1.3)
     animate?.(time)
     light(time)
     emit(time)

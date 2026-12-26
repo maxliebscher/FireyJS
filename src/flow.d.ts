@@ -43,7 +43,7 @@ interface Ignition {
 }
 export function createIgnition(mesh:Object3D,samples:Array<{position:XYZ,temperature?:number,threshold?:number,fuel?:number,radius?:number}>,options?:Domain & {reach?:number}):Ignition
 export function createFluidFire(renderer:WebGLRenderer,options?:Domain & {
-  quality?:Quality,seed?:number,cooling?:number,wind?:Vector3,gusts?:number,sources?:Source[],obstacles?:(Shape|Mesh)[],spread?:Ignition
+  quality?:Quality,seed?:number,cooling?:number,wind?:Vector3,gusts?:number,ignitionDuration?:number,sources?:Source[],obstacles?:(Shape|Mesh)[],spread?:Ignition
 }):Live
 export function createFluidView(renderer:WebGLRenderer,fire:Volume,options?:Domain & {smokeHeight?:number}):{
   growth:number

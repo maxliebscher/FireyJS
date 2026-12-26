@@ -50,6 +50,7 @@ const common=`
 uniform sampler2D speed,gas,source,aux,pressure;
 uniform float time,seed,retention;
 uniform vec3 pulse;
+uniform float ignition;
 uniform vec3 wind;
 layout(location=0) out highp vec4 result;
 vec4 at(sampler2D t,vec3 p){return texelFetch(t,ivec2(uv(clamp(p,vec3(0),grid-1.))*sheet),0);}
@@ -117,23 +118,41 @@ void main(){
   if(s.r+s.g>0.){
     float phase=dot(local,vec3(13.,5.,9.))+seed;
     float wave=pulse.x+.23*sin(phase+time*10.4)+.14*sin(time*6.9+local.x*17.);
-    feed=s.r*max(.025,wave);
+    // Neighbouring vents and patches of the same vent catch at different
+    // times. Delay both fuel and momentum to avoid a coherent starting jet.
+    float lit=1.;
+    if(ignition<1.){
+      float delay=.36+.19*sin(phase*1.6)+.13*sin(dot(local,vec3(43.,-27.,51.))+seed)
+        +.08*cos(dot(local,vec3(-71.,37.,23.)));
+      lit=smoothstep(delay-.1,delay+.22,ignition);
+      s.g*=lit;
+    }
+    feed=s.r*lit*max(.025,wave);
     vec3 swirl=vec3(sin(phase+time*8.),0.,cos(phase-time*7.));
     u+=N*max(feed,s.g)*(.004*swirl+vec3(0.,.002*wave,0.));
     // Two signed four-bit horizontal impulses share the spare mask byte.
     float bits=round(s.b*255.);
     vec2 jet=vec2(mod(bits,16.),floor(bits/16.));
     jet=mix(jet,jet-16.,greaterThan(jet,vec2(7.)));
-    u.xz+=N*.00165*jet*max(.18,wave);
+    u.xz+=N*.00165*lit*jet*max(.18,wave);
   }
   g.y=min(1.,g.y+.255*feed);
   float burn=min(g.y,.038*smoothstep(.15,.55,g.x+feed));
   g.y-=burn;
   g.x=min(1.25,max(0.,g.x*retention-.006)+burn*1.39+.32*feed+.05*s.g);
+  // Cross-axis shear rolls the first hot front before projection. Cooler
+  // pockets between the rising fingers quench as they leave the source.
+  if(ignition<1.&&g.x>.015){
+    vec3 phase=local.yzx*vec3(39.,53.,47.)+vec3(-9.,6.,-7.)*time+seed;
+    float front=(1.-ignition)*smoothstep(.015,.38,g.x);
+    u+=N*.006*front*sin(phase+sin(phase.yzx));
+    g.x*=1.-.095*front*smoothstep(.15,.55,local.y)*(1.-min(feed,1.));
+  }
   // Do not replicate soot into the domain through the floor.
-  g.z=min(1.,g.z*.991*smoothstep(-.5,N*.12,p.y)+burn*.68+.15*s.g);
+  g.z=min(1.,g.z*.991*smoothstep(-.5,N*.12,p.y)+burn*.91+.15*s.g);
   float rise=.0038*g.x+.0016*g.z+.002*s.g;
   u+=N*(Y*rise+wind/900.+vec3(pulse.y,0.,pulse.z)/900.);
+  u.xz+=clamp(wind.xz*36.,-1.,1.)*N*.0018*g.z*smoothstep(.32,.68,local.y);
   // Entrain air into the rising column. Cool and dilute the outer lobes
   // before the open boundaries, where clamped samples used to accumulate.
   vec2 wall=min(local.xz,1.-local.xz);
@@ -158,8 +177,9 @@ const project=`
   result=vec4(solid(p)?vec3(0):clamp(u,-.046*N,.046*N),0);
 `
 
-export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind=new Vector3(),gusts=0,sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
+export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind=new Vector3(),gusts=0,ignitionDuration=0,sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
   if(!renderer.isWebGLRenderer||!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Fluid fire requires WebGL 2 and floating point targets')
+  if(!Number.isFinite(ignitionDuration)||ignitionDuration<0)throw RangeError('Invalid ignition duration')
   if(!Number.isFinite(gusts)||gusts<0)throw RangeError('Invalid gust amplitude')
   if(!Object.hasOwn(fluidLevels,quality)||!(edge>0)||!Number.isFinite(cooling)||cooling<0||cooling>1)throw RangeError('Invalid fluid domain')
   const [n,iterations,samples,h,cols]=fluidLevels[quality]
@@ -224,7 +244,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
   const targets=[...banks,forward,velocity,aux,...press,...coarse,rhs]
   const refresh=new Float32Array(2)
   const pulse=new Vector3()
-  const uniforms={pulse:{value:pulse},drift:{value:forward.texture},forwardGas:{value:forward.textures[1]},
+  const uniforms={ignition:{value:1},pulse:{value:pulse},drift:{value:forward.texture},forwardGas:{value:forward.textures[1]},
     refresh:{value:refresh},coordA:{value:null},coordB:{value:null},speed:{value:velocity.texture},gas:{value:null},source:{value:source},aux:{value:aux.texture},
     pressure:{value:null},time:{value:0},seed:{value:seed},retention:{value:1-cooling},wind:{value:wind}}
   const shader=atlas(n,h,cols)+common
@@ -308,6 +328,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
     }
     const t=frame*dt
     uniforms.time.value=t
+    uniforms.ignition.value=ignitionDuration?Math.min(1,(t+dt)/ignitionDuration):1
     pulse.set(.72+.42*Math.sin(8.67*t+seed+.57*Math.sin(t*2.17)),
       gusts*(.68*Math.sin(2.13*t+seed)+.32*Math.sin(4.49*t)),
       gusts*.65*Math.cos(1.77*t+seed))
@@ -338,7 +359,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
     correct.draw(renderer,velocity)
     const sum=Math.max(0,pulse.x*mass+.23*(sinA*Math.cos(10.4*t)+cosA*Math.sin(10.4*t))
       +.14*(sinB*Math.cos(6.9*t)+cosB*Math.sin(6.9*t)))
-    light.intensity+=.19*(4*edge*edge*Math.sqrt(sum/(255*n*n*n))-light.intensity)
+    light.intensity+=.19*(4*edge*edge*Math.sqrt(uniforms.ignition.value*sum/(255*n*n*n))-light.intensity)
   }
   function update(seconds){
     if(disposed||!Number.isFinite(seconds)||seconds<0)throw Error('Invalid fluid update')
