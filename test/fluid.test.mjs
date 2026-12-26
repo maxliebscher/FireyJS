@@ -245,3 +245,14 @@ test('overlapping ignition restores static fuel on extinction and repeats after 
   assert.deepEqual(run(),a)
   fire.dispose()
 })
+
+test('vehicle feeds wheels and rear without injecting fuel into the clamped floor row',async()=>{
+  const {coupe}=await import('../demo/fluid-hosts.js')
+  const {MeshStandardMaterial}=await import('three')
+  const sources=[]
+  const mesh=geometry=>new Mesh(geometry,new MeshStandardMaterial())
+  coupe({sources,mesh,obstacles:[],box:()=>mesh(),ignite(x,y,z,radius){sources.push({center:[x,y,z],radius})}})
+  assert.equal(sources.filter(s=>s.half&&s.center[1]<.04).length,2)
+  assert.equal(sources.filter(s=>s.radius&&s.center[1]<.1).length,6)
+  for(const s of sources)assert.ok(s.center[1]-(s.radius??s.half[1])>=1/64)
+})

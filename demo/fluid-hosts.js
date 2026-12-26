@@ -94,10 +94,10 @@ export function coupe({mesh,box,obstacles,ignite,sources}){
         const a=j*Math.PI/5
         box(x+.025*Math.cos(a),.079+.025*Math.sin(a),z+.019*s,.042,.005,.004,0x939597).rotation.z=a+.18
       }
-      ignite(x,.098,.5+s*.187,.06,.9)
+      ignite(x,.098,.5+s*.187,.054,.87)
     }
-    sources.push({center:[.55,.023,.5+s*.159],half:[.09,.014,.028],power:.49,jet:[0,s*.14]})
-    ignite(.873,.078,.5+s*.13,.071,.96)
+    sources.push({center:[.55,.034,.5+s*.159],half:[.09,.009,.028],power:.61})
+    ignite(.873,.089,.5+s*.13,.066,.96)
     box(.818,.2,.5+s*.103,.016,.095,.009,trim).rotation.z=-.23
     box(.83,.249,.5+s*.194,.074,.025,.005,trim).rotation.z=.13
     box(.5,.001,.5+s*.35,3,.001,.012,0x938e7e)
