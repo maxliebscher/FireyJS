@@ -44,10 +44,10 @@ void main(){
     vec3 g=field(gas,q+toward*float(j)).xyz;
     float t=g.x*temperatureScale;
     hot+=exp(-tau)*t*t;
-    tau+=g.z*(1.-smoothstep(.38,1.,t))*.93;
+    tau+=g.z*(1.-smoothstep(.38,1.,t))*1.6;
     sky+=field(gas,q+vec3(.019,.032,-.01)*N*float(j)).z;
   }
-  result=vec4(hot,exp(-.65*sky),exp(-tau),1.);
+  result=vec4(hot,exp(-1.25*sky),exp(-tau),1.);
 }`
 
 const march=`
@@ -91,12 +91,18 @@ void main(){
       // stretch the fine field and reset in alternation before it tears.
       // Limit stretching along the updraft when a map collapses onto a jet.
       vec3 shear=vec3(.11,.38,.11);
-      vec4 a=curl(mix(field(coordA,q).xyz,p,shear));
-      vec4 b=curl(mix(field(coordB,q).xyz,p,shear));
-      vec4 detail=mix(b,a,blend);
+      vec3 ca=mix(field(coordA,q).xyz,p,shear);
+      vec3 cb=mix(field(coordB,q).xyz,p,shear);
+      vec4 detail=mix(curl(cb*.32),curl(ca*.32),blend);
       float body=smoothstep(.012,.22,g.x+g.z);
+      // Let the broad folds carry the luminous interior. Confine the
+      // second octave to the temperature front and dilute smoke edges.
+      float rim=1.-smoothstep(.66,1.12,g.x+.46*g.z);
+      if(rim>.01)detail+=.52*rim*mix(curl(cb),curl(ca),blend);
       fold=(detail.w+.55*detail.y)*body;
-      q+=detail.xyz*((.056+.04*(1.-growth))*N*body);
+      // Fold the dilute soot boundary farther than the luminous interior.
+      float fringe=rim*smoothstep(.04,.31,g.z);
+      q+=detail.xyz*((.072+.035*(1.-growth)+.105*fringe)*N*body);
       g=mix(g,field(gas,q).xyz,.82*body);
     #endif
     vec3 border=min(p,grid/N-p);
@@ -108,13 +114,14 @@ void main(){
     // The smoke transition follows the distorted front. An optional
     // ignition envelope exposes just the hottest folds at first.
     float aged=smoothstep(smokeHeight-.17,smokeHeight+.15,q.y/N-.2*fold);
-    float front=heat*(1.+.24*fold)-aged*.56-(1.-growth)*(.41-.22*fold+max(0.,p.y-.18)*2.1);
+    float front=heat*(1.+.17*fold)-aged*.69-(1.-growth)*(.41-.22*fold+max(0.,p.y-.18)*2.1);
     float hot=smoothstep(.47,1.37,front);
     float burning=smoothstep(.45,.87,front);
-    float soot=g.z*(1.-burning)*smoothstep(.025,.19,g.z)*(.34+1.72*aged);
+    float suspension=max(0.,g.z+.13*fold*smoothstep(.02,.18,g.z));
+    float soot=suspension*(1.-burning)*smoothstep(.025,.16,suspension)*(.27+3.1*aged);
     vec3 l=field(illumination,q).xyz;
-    vec3 scatter=vec3(.014,.011,.012)*l.y+vec3(.115,.014,.001)*l.x*(.12+.88*l.z);
-    float extinction=soot*(34.*growth*growth);
+    vec3 scatter=vec3(.009,.006,.005)*l.y+vec3(.135,.021,.002)*l.x*l.z*(1.-.76*aged);
+    float extinction=soot*(42.*growth*growth);
     float fire=burning*(10.+26.*hot);
     float density=extinction+fire;
     float opacity=1.-exp(-density*ds*fade);

@@ -8,7 +8,7 @@ export function lightRig(renderer,scene,fire,view,id,ground){
   renderer.shadowMap.type=T.PCFShadowMap
   const samples=[]
   for(let i=0;i<3;i++){
-    const spot=new T.SpotLight(i===1?0xffab44:0xff6922,1,3.8,1.31,.72,1.5)
+    const spot=new T.SpotLight(i===1?0xff9a39:0xff6017,1,3.8,1.31,.72,1.5)
     spot.castShadow=true
     spot.shadow.mapSize.set(384,384)
     spot.shadow.camera.near=.038
@@ -43,7 +43,7 @@ export function lightRig(renderer,scene,fire,view,id,ground){
       shader.uniforms.fireGain=gain
       shader.vertexShader='uniform float fireGain;uniform sampler2D heatVolume;varying float thermalPower;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
-        thermalPower=fireGain*clamp(sqrt(textureLod(heatVolume,vec2(.5),14.).x*38.),0.,3.2);`)
+        thermalPower=fireGain*clamp(sqrt(textureLod(heatVolume,vec2(.5),14.).x*61.),0.,4.1);`)
       shader.fragmentShader='varying float thermalPower;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',fireLit)
     }
   })
@@ -54,7 +54,7 @@ export function lightRig(renderer,scene,fire,view,id,ground){
       const a=time*4.6+i*2.7
       samples[i].position.set((house?.62:.5)+(i-1)*.14+.029*Math.sin(a),
         (house?.49:tree?.44:.36)+.047*Math.cos(a*1.35),(house?.859:.56)+.138*Math.sin(a*.51))
-      samples[i].intensity=power*(tree?3.8:house?3.3:5.7)*(1+.12*Math.sin(a))
+      samples[i].intensity=power*(tree?5.5:house?4.1:8.1)*(1+.12*Math.sin(a))
     }
   }
 }
