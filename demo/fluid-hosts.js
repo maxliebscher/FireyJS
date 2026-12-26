@@ -228,7 +228,7 @@ export function oak({scene,mesh,rand}){
         const c=b+.63*(k-1)
         const end=tip.clone().add(new T.Vector3(.068*Math.cos(c),.012+.069*rand(),.068*Math.sin(c)))
         limb(tip,end,.004,.001)
-        sites.push({position:end.toArray(),radius:.04+.014*rand(),threshold:1.55+rand(),temperature:i===3&&j===0&&k===1?4:0,fuel:16})
+        sites.push({position:end.toArray(),radius:.038+.011*rand(),threshold:1.55+rand(),temperature:i===3&&j===0&&k===1?4:0,fuel:16})
         for(let l=0;l<40;l++){
           const pos=end.clone().lerp(tip,rand()*.5).add(trunk.position)
           pos.x+=(rand()-.5)*.084
@@ -239,7 +239,7 @@ export function oak({scene,mesh,rand}){
       }
     }
   }
-  const spread=createIgnition(trunk,sites,{reach:.108})
+  const spread=createIgnition(trunk,sites,{reach:.145})
   function animate(t){
     for(let i=0;i<origins.length;i++){
       const {pos,site,phase,size,drop}=origins[i]

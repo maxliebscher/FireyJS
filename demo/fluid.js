@@ -1,7 +1,8 @@
 import './lab.css'
 import './fluid.css'
 import * as T from 'three'
-import {atlas,createFluidFire,dt,fluidLevels} from '../src/fluid.js'
+import {asphalt,flakes,lightRig} from './fluid-light.js'
+import {createFluidFire,dt,fluidLevels} from '../src/fluid.js'
 import {createFluidView} from '../src/fluid-view.js'
 import {coupe,cottage,grove,oak} from './fluid-hosts.js'
 
@@ -62,25 +63,6 @@ if(vehicle)coupe(kit)
 else if(tree)({spread,animate}=oak(kit))
 else cottage(kit)
 const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
-// Reflect the gas across the road plane. Rough patches break up the reflection.
-const gas={value:fire.texture}
-ground.material.onBeforeCompile=shader=>{
-  shader.uniforms.gas=gas
-  shader.vertexShader='varying vec3 road;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroad=(modelMatrix*vec4(position,1.)).xyz;')
-  shader.fragmentShader='varying vec3 road;uniform sampler2D gas;\n'+atlas(fire.n,fire.h,fire.size/fire.n)+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    float grit=fract(sin(dot(floor(road.xz*640.),vec2(17.3,93.1)))*4781.);
-    outgoingLight*=.78+.24*grit;
-    vec3 ray=reflect(normalize(road-cameraPosition),vec3(0,1,0));
-    float wet=smoothstep(.35,1.4,sin(road.x*16.+sin(road.z*32.))+sin(road.z*41.)+.8*grit);
-    float t=(.5-road.z)/ray.z;
-    vec3 p=road+t*ray;
-    p.x+=.058*(grit-.5);
-    if(${vehicle}&&t>0.&&all(greaterThan(p,vec3(0)))&&all(lessThan(p,vec3(1)))){
-      float heat=field(gas,p*N-.5).x;
-      outgoingLight+=vec3(.8,.19,.021)*heat*heat*(.12+wet*.52);
-    }
-    #include <opaque_fragment>`)
-}
 const view=createFluidView(r,fire)
 scene.add(fire.light)
 fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
@@ -94,13 +76,20 @@ function resize(){
 }
 resize()
 onresize=resize
+const reflect=vehicle?asphalt(r,ground,camera,scene,view):null
+const light=lightRig(r,scene,fire,view,id,ground)
+const emit=flakes(scene,rand,spread?.points??sources)
 let time=0
 function draw(steps){
   time+=steps*dt
   fire.update(steps*dt)
   animate?.(time)
-  gas.value=fire.texture
+  light(time)
+  emit(time)
+  reflect?.()
+  r.shadowMap.autoUpdate=!vehicle
   view.render(scene,camera)
+  r.shadowMap.autoUpdate=true
 }
 const timings=[]
 function report(name,ms){

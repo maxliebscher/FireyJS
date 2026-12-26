@@ -1,5 +1,5 @@
 import { DepthTexture, HalfFloatType, Matrix4, Vector2, Vector3, WebGLRenderTarget,
-  Data3DTexture, LinearFilter, RepeatWrapping } from 'three'
+  Data3DTexture, LinearMipmapLinearFilter, LinearFilter, RepeatWrapping } from 'three'
 import { atlas,pass } from './fluid.js'
 
 // Periodic curl of a seeded vector potential. Interpolation smooths the
@@ -59,7 +59,7 @@ uniform float edge,temperatureScale,blend,ds;
 uniform int limit;
 out vec4 result;
 vec3 flame(float t){
-  float k=1050.+1340.*t;
+  float k=1020.+1410.*t;
   return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*2.65;
 }
 vec3 curl(vec3 coord){return textureLod(curlMap,coord*1.8,0.).xyz*2.-1.;}
@@ -90,13 +90,13 @@ void main(){
     #endif
     vec3 border=min(p,grid/N-p);
     float fade=smoothstep(0.,.09,min(border.x,border.z))*smoothstep(0.,.24,H/N-p.y)*smoothstep(0.,ds*1.5,farT-t);
-    float hot=smoothstep(.4,1.22,g.x*temperatureScale);
+    float hot=smoothstep(.43,1.15,g.x*temperatureScale);
     float soot=g.z*(1.-hot);
     vec3 l=field(illumination,q).xyz;
     vec3 scatter=vec3(.025,.028,.039)*l.y+vec3(.132,.013,.001)*l.x;
-    float density=soot*24.+hot*12.;
+    float density=soot*30.+hot*12.;
     float opacity=1.-exp(-density*ds*fade);
-    rgb+=trans*opacity*(flame(hot)*hot*12.+scatter*soot*24.)/max(.001,density);
+    rgb+=trans*opacity*(flame(hot)*hot*12.+scatter*soot*30.)/max(.001,density);
     trans*=1.-opacity;
   }
   result=vec4(rgb,trans);
@@ -149,6 +149,8 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
   const target=(w=1,h=1)=>new WebGLRenderTarget(w,h,{type:HalfFloatType,depthBuffer:false})
   const stride=fire.n<48?2:4
   const medium=target(),light=target(fire.size/stride,fire.rows/stride),blurX=target(),blurY=target()
+  light.texture.generateMipmaps=true
+  light.texture.minFilter=LinearMipmapLinearFilter
   const noise=eddies()
   const u={temperatureScale:{value:fire.temperatureScale??1},eye:{value:new Vector3()},origin:{value:origin},edge:{value:edge},gas:{value:null},
     coordA:{value:null},coordB:{value:null},blend:{value:0},curlMap:{value:noise},
@@ -163,6 +165,7 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
   const composite=pass(u,'out vec4 displayColor;\n#define gl_FragColor displayColor\n'+compose,'Composite')
   const passes=[illuminate,volume,bloom,composite]
   return {
+    irradiance:light.texture,
     compile(report=()=>{}){return Promise.all(passes.map(p=>p.compile(renderer,report)))},
     render(scene,camera){
       const prev=renderer.getRenderTarget()
