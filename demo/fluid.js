@@ -130,7 +130,9 @@ export async function launch(){
     progress.textContent='Measuring…'
     nav.append(progress)
     await paint()
-    const {label,wall,gpu,iterations}=await benchmark(r,draw)
+    const count=Number(params.get('bench'))
+    const frames=Number.isInteger(count)&&count>0?Math.min(count,120):20
+    const {label,wall,gpu,iterations}=await benchmark(r,draw,frames)
     progress.textContent=label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+iterations+' frames · '+
       wall.toFixed(2)+' ms/frame · GPU '+(gpu===null?'unmeasured':gpu.toFixed(2)+' ms/frame')
     window.fluid.measurement={label,wall,gpu,iterations}
