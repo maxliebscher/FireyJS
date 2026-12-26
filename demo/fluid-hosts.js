@@ -1,0 +1,263 @@
+import * as T from 'three'
+import {createIgnition} from '../src/ignition.js'
+
+// A grid of longitudinal strips. The two sides share the crown line.
+function loft(rows,steps,point){
+  const vertices=[],faces=[]
+  for(let i=0;i<=steps;i++){
+    for(let j=0;j<=rows;j++){
+      vertices.push(...point(i/steps,j/rows))
+      if(!i||!j)continue
+      const d=i*(rows+1)+j,a=d-rows-2
+      faces.push(a,a+1,d,a,d,d-1)
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  return g
+}
+
+export function coupe({mesh,box,obstacles,ignite}){
+  const paint=0x465061,trim=0x141418
+  function panel(g,color){
+    const part=mesh(g,color,0,0,0,.39)
+    part.material.side=T.DoubleSide
+    part.material.metalness=.43
+    return part
+  }
+  function shell(x,u){
+    const arch=Math.min(Math.abs(x-.255),Math.abs(x-.745))
+    const ridge=Math.exp(-((arch/.124)**2))
+    const width=.147+.021*ridge-.024*((x-.5)/.398)**8
+    const base=arch<.088?.073+Math.sqrt(.088**2-arch**2):.047
+    const shoulder=.137+.036*ridge+.043*(x-.5)
+    const deck=.136+.046*(x-.5)+.011*ridge
+    const side=Math.abs(u),lip=Math.min(1,side/.77)
+    const y=side<.77?T.MathUtils.lerp(deck,shoulder,lip**3):T.MathUtils.lerp(shoulder,base,(side-.77)/.23)
+    return [x,y,.5+Math.sign(u)*width*(lip+.05*Math.sin((side-.77)*Math.PI/.23)*Math.max(0,(side-.77)/.23))]
+  }
+  panel(loft(52,104,(t,u)=>shell(.11+.78*t,2*u-1)),paint)
+  box(.5,.081,.5,.75,.062,.27,trim)
+  obstacles.push({center:[.5,.091,.5],half:[.38,.058,.15]})
+  function cabin(t,u){
+    const s=Math.sin(Math.PI*t)
+    return [.273+.494*t,.145+.106*s**.82-.018*u*u,.5+u*(.138-.029*s)]
+  }
+  const glass=panel(loft(16,24,(t,u)=>cabin(t,2*u-1)),0x233440)
+  glass.material.transparent=true
+  glass.material.opacity=.32
+  glass.material.depthWrite=false
+  panel(loft(16,14,(t,u)=>cabin(.32+t*.32,2*u-1)),paint)
+  obstacles.push({center:[.51,.241,.5],half:[.09,.014,.1]})
+  for(const s of [-1,1]){
+    panel(loft(3,34,(t,u)=>cabin(t,s*(.92+.08*u))),paint)
+    for(const t of [.33,.64]){
+      const [x,y,z]=cabin(t,s)
+      box(x,(y+.14)/2,z+s*.014,.013,y-.135,.012,trim).rotation.x=-s*.32
+    }
+    box(.5,.057,.5+.148*s,.345,.028,.022,trim)
+    box(.566,.133,.5+.15*s,.033,.005,.008,0xa0a5a9)
+    const mirror=mesh(new T.SphereGeometry(.02,12,8),paint,.382,.17,.5+.166*s)
+    mirror.scale.set(1,.52,1.36)
+    for(const x of [.255,.745]){
+      const z=.5+.153*s
+      mesh(new T.TorusGeometry(.062,.017,12,48),0x111215,x,.079,z).scale.z=1.6
+      mesh(new T.CylinderGeometry(.051,.051,.035,36),0x292a30,x,.079,z).rotation.x=Math.PI/2
+      mesh(new T.TorusGeometry(.047,.003,6,40),0xb2ac9d,x,.079,z+.019*s)
+      for(let j=0;j<10;j++){
+        const a=j*Math.PI/5
+        box(x+.025*Math.cos(a),.079+.025*Math.sin(a),z+.019*s,.042,.005,.004,0x939597).rotation.z=a+.18
+      }
+      ignite(x,.159,z,.079,.77)
+    }
+    box(.818,.2,.5+s*.103,.016,.095,.009,trim).rotation.z=-.23
+    box(.83,.25,.5+s*.194,.077,.043,.005,trim)
+    box(.5,.001,.5+s*.35,3,.001,.012,0x938e7e)
+    for(const dx of [-.012,.012])
+      mesh(new T.CylinderGeometry(.01,.01,.036,16),trim,.887,.061,.5+s*.094+dx).rotation.z=Math.PI/2
+  }
+  panel(loft(20,6,(t,u)=>[.79+.08*t,.243+.012*t*t+.006*(2*u-1)**2,.306+.388*u]),trim)
+  obstacles.push({center:[.83,.247,.5],half:[.04,.011,.19]})
+  box(.879,.098,.5,.021,.098,.28,paint)
+  box(.892,.116,.5,.008,.035,.272,trim)
+  for(const s of [-1,1])for(let i=0;i<3;i++)
+    box(.897,.117,.5+s*(.067+i*.025),.005,.014,.022,0x850d04).material.emissive.set(0xce1305)
+  for(let i=-5;i<=5;i++)box(.89,.042,.5+.023*i,.045,.02,.004,trim)
+  ignite(.469,.182,.5,.139)
+  ignite(.616,.207,.554,.123)
+  ignite(.608,.21,.428,.114)
+  for(let i=0;i<3;i++)box(.5,.13+i*.038,.018,5,.036,.018,0x72737b).rotation.x=(i===1?1:-1)*.43
+  for(let i=-5;i<7;i++)box(.3*i,.105,-.003,.026,.21,.03,0x474440)
+}
+
+export function cottage({box,mesh,obstacles,ignite,rand}){
+  const wood=0x774632,ivory=0xc6b399
+  for(let j=0;j<39;j++){
+    const plank=box(.5,.006+j*.0106,.5,.56,.012,.368,j%3?wood:0x68422f)
+    plank.rotation.x=-.009
+    box(.5,.001+j*.0106,.685,.56,.0014,.003,0x382019)
+  }
+  obstacles.push({center:[.5,.205,.5],half:[.28,.205,.18]})
+  for(const x of [.22,.78]){
+    for(const z of [.32,.68])box(x,.208,z,.019,.416,.019,ivory)
+    for(let i=0;i<15;i++)box(x,.415+i*.009,.5,.014,.009,.392-i*.026,wood)
+    for(const s of [-1,1])box(x,.482,.5+s*.108,.028,.016,.278,ivory).rotation.x=s*.61
+    for(let i=0;i<7;i++)box(x-.012,.439+i*.007,.5,.01,.005,.067,0x282222)
+  }
+  function windowAt(x,y,z,angle){
+    const group=new T.Group()
+    function part(a,b,c,w,h,d,color){
+      const o=box(a,b,c,w,h,d,color)
+      group.add(o)
+      return o
+    }
+    part(0,0,0,.098,.133,.009,0x251812)
+    const pane=part(0,0,.006,.081,.113,.005,0x3e1b09)
+    pane.material.emissive.set(0xff5110).multiplyScalar(.45+rand()*.65)
+    for(const s of [-1,1]){
+      part(s*.046,0,.011,.008,.135,.012,ivory)
+      part(0,s*.064,.012,.109,.009,.02,ivory)
+      part(0,s*.02,.011,.087,.003,.006,0x37221c)
+    }
+    part(0,0,.01,.004,.119,.009,0x382418)
+    part(0,-.071,.018,.114,.008,.027,ivory)
+    group.position.set(x,y,z)
+    group.rotation.y=angle
+    meshParent.add(group)
+  }
+  const meshParent=box(.5,.014,.774,.464,.028,.209,wood).parent
+  for(const x of [.318,.5,.682])for(const y of [.11,.309])windowAt(x,y,.687,0)
+  for(const z of [.404,.59])for(const y of [.11,.309])windowAt(.212,y,z,-Math.PI/2)
+  for(const s of [-1,1]){
+    const roof=box(.5,.476,.5+s*.114,.66,.022,.286,0x29272b)
+    roof.rotation.x=s*.61
+    obstacles.push(roof)
+    box(.5,.396,.5+s*.229,.679,.02,.019,ivory)
+    box(.5+s*.202,.108,.83,.016,.216,.016,ivory)
+    box(.5+s*.202,.051,.83,.027,.063,.027,wood)
+    box(.5+s*.202,.184,.83,.03,.021,.03,ivory)
+    box(.5+s*.145,.085,.83,.116,.007,.012,ivory)
+    for(let i=0;i<7;i++)box(.5+s*(.095+i*.016),.056,.83,.005,.055,.005,ivory)
+    for(let j=0;j<13;j++){
+      box(.5,.564-j*.0129,.5+s*(.01+j*.0184),.668,.008,.028,0x382e30).rotation.x=s*.61
+      for(let k=0;k<16;k++)box(.181+.04*k+.02*(j%2),.569-j*.0129,.5+s*(.01+j*.0184),.001,.002,.023,0x15151b).rotation.x=s*.61
+    }
+  }
+  box(.5,.21,.771,.479,.022,.202,wood,true).rotation.x=.12
+  box(.5,.198,.867,.483,.015,.016,ivory)
+  box(.5,.01,.897,.162,.02,.052,wood)
+  box(.339,.544,.444,.06,.153,.056,0x613326)
+  box(.339,.619,.444,.071,.016,.068,0x402e27)
+  ignite(.417,.109,.759,.104)
+  ignite(.637,.33,.74,.132)
+  ignite(.735,.38,.698,.12)
+  ignite(.646,.484,.728,.107)
+  ignite(.16,.364,.59,.092,.12,1)
+}
+
+// A folded blade with a raised midrib and asymmetric tip.
+function blade(){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([
+    0,0,0,-.35,.4,-.14,-.27,.75,-.09,.06,1.15,.06,.29,.69,-.1,.38,.31,-.14,0,.52,.06
+  ],3))
+  g.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6])
+  g.computeVertexNormals()
+  return g
+}
+
+export function grove({scene,mesh,rand}){
+  const count=38
+  const foliage=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:1}),count*124)
+  const o=new T.Object3D(),color=new T.Color()
+  for(let i=0;i<count;i++){
+    const x=rand()*6-2.5,z=-rand()*1.8-.2,h=.23+rand()*.65
+    mesh(new T.CylinderGeometry(.009,.036,h,7),0x241d1c,x,h*.5,z)
+    for(let k=0;k<4;k++){
+      const dx=rand()-.5,dz=rand()-.5
+      const limb=mesh(new T.CylinderGeometry(.004,.016,h*.51,6),0x27201f,x+h*dx*.24,h*.65,z+h*dz*.24)
+      limb.rotation.set(dz,0,-dx)
+      for(let j=0;j<31;j++){
+        const d=rand()*.21*h,a=rand()*6.28
+        const r=h*(.042+.106*rand())
+        o.position.set(x+h*.5*dx+Math.cos(a)*d,h*(.85+.24*rand())-d*.43,z+h*.5*dz+Math.sin(a)*d)
+        o.rotation.set(rand(),rand(),rand())
+        o.scale.set(r,r*.85,r*1.1)
+        o.updateMatrix()
+        const index=i*124+k*31+j
+        foliage.setMatrixAt(index,o.matrix)
+        foliage.setColorAt(index,color.setHSL(.19+.1*rand(),.22,.012+.036*rand()))
+      }
+    }
+  }
+  scene.add(foliage)
+}
+
+export function oak({scene,mesh,rand}){
+  const trunk=new T.Group()
+  trunk.position.set(.5,0,.5)
+  scene.add(trunk)
+  function limb(a,b,r,s){
+    const direction=new T.Vector3().subVectors(b,a)
+    const o=mesh(new T.CylinderGeometry(s,r,direction.length()+.002,7),0x362419,0,0,0)
+    o.position.lerpVectors(a,b,.5)
+    o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize())
+    trunk.add(o)
+  }
+  const leaves=new T.InstancedMesh(blade(),new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.92}),5040)
+  scene.add(leaves)
+  const sites=[{position:[.014,.061,.031],radius:.056,temperature:2},{position:[.018,.151,.02],threshold:.36,radius:.05}]
+  const origins=[],dummy=new T.Object3D(),color=new T.Color()
+  const base=new T.Vector3(0,0,0),fork=new T.Vector3(.012,.18,0)
+  limb(base,fork,.035,.021)
+  for(let k=0;k<7;k++){
+    const a=k*2.4
+    limb(new T.Vector3(.078*Math.sin(a),.002,.073*Math.cos(a)),new T.Vector3(0,.071,0),.005,.023)
+  }
+  for(let i=0;i<14;i++){
+    const a=i*2.4,r=.235-.012*i
+    const elbow=new T.Vector3(r*.41*Math.cos(a),.22+.012*i,r*.37*Math.sin(a))
+    limb(fork,elbow,.014,.009)
+    for(let j=0;j<3;j++){
+      const b=a+(j-1)*.39
+      const tip=new T.Vector3(r*.76*Math.cos(b),elbow.y+.062+rand()*.054,r*.79*Math.sin(b))
+      limb(elbow,tip,.008,.004)
+      for(let k=0;k<3;k++){
+        const c=b+.63*(k-1)
+        const end=tip.clone().add(new T.Vector3(.068*Math.cos(c),.012+.069*rand(),.068*Math.sin(c)))
+        limb(tip,end,.004,.001)
+        sites.push({position:end.toArray(),radius:.04+.014*rand(),threshold:1.55+rand(),temperature:i===3&&j===0&&k===1?4:0,fuel:16})
+        for(let l=0;l<40;l++){
+          const pos=end.clone().lerp(tip,rand()*.5).add(trunk.position)
+          pos.x+=(rand()-.5)*.084
+          pos.y+=(rand()-.5)*.068
+          pos.z+=(rand()-.5)*.085
+          origins.push({pos,site:sites.length-1,phase:rand()*6.28,size:.009+rand()*.016,drop:rand()*14+1})
+        }
+      }
+    }
+  }
+  const spread=createIgnition(trunk,sites,{reach:.108})
+  function animate(t){
+    for(let i=0;i<origins.length;i++){
+      const {pos,site,phase,size,drop}=origins[i]
+      const point=spread.points[site],age=point.initialFuel-point.fuel
+      const fall=Math.max(0,age-drop),char=Math.min(1,age*.48)
+      dummy.position.copy(pos)
+      dummy.position.x+=fall*.018+.048*Math.min(fall,1)*Math.sin(phase+fall*4)
+      dummy.position.y=Math.max(.006,pos.y-.25*fall*fall)
+      dummy.position.z+=.02*Math.min(1,fall)*Math.cos(phase+fall*6)
+      dummy.rotation.set(phase+fall*4,phase*7+Math.sin(phase+t*2)*.13,phase*13+fall*3)
+      dummy.scale.setScalar(size*(1-.38*char)*Math.max(0,1-Math.max(0,fall-1.6)))
+      dummy.updateMatrix()
+      leaves.setMatrixAt(i,dummy.matrix)
+      leaves.setColorAt(i,color.setHSL(.22-.16*char,.44,(.05+.021*Math.sin(phase))*(1-.93*char)))
+    }
+    leaves.instanceMatrix.needsUpdate=true
+    leaves.instanceColor.needsUpdate=true
+  }
+  animate(0)
+  return {spread,animate}
+}

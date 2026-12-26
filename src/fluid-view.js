@@ -59,8 +59,8 @@ uniform float edge,temperatureScale,blend,ds;
 uniform int limit;
 out vec4 result;
 vec3 flame(float t){
-  float k=1000.+1650.*t;
-  return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*4.2;
+  float k=1050.+1340.*t;
+  return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*2.65;
 }
 vec3 curl(vec3 coord){return textureLod(curlMap,coord*1.8,0.).xyz*2.-1.;}
 void main(){
@@ -84,16 +84,16 @@ void main(){
       vec3 a=curl(field(coordA,q).xyz);
       vec3 b=curl(field(coordB,q).xyz);
       vec3 detail=mix(b,a,blend);
-      q+=detail*(.052*N);
+      q+=detail*(.036*N);
       g=field(gas,q).xyz;
       g.x*=1.+detail.y*.32;
     #endif
     vec3 border=min(p,grid/N-p);
     float fade=smoothstep(0.,.09,min(border.x,border.z))*smoothstep(0.,.24,H/N-p.y)*smoothstep(0.,ds*1.5,farT-t);
-    float hot=smoothstep(.35,1.08,g.x*temperatureScale);
+    float hot=smoothstep(.4,1.22,g.x*temperatureScale);
     float soot=g.z*(1.-hot);
     vec3 l=field(illumination,q).xyz;
-    vec3 scatter=vec3(.025,.028,.039)*l.y+vec3(.24,.021,.001)*l.x;
+    vec3 scatter=vec3(.025,.028,.039)*l.y+vec3(.132,.013,.001)*l.x;
     float density=soot*24.+hot*12.;
     float opacity=1.-exp(-density*ds*fade);
     rgb+=trans*opacity*(flame(hot)*hot*12.+scatter*soot*24.)/max(.001,density);
@@ -138,7 +138,7 @@ void main(){
     total+=w;
   }
   sum/=total;
-  vec3 color=sum.rgb+sum.a*textureLod(backgroundMap,st,0.).rgb+.115*textureLod(glow,st,0.).rgb;
+  vec3 color=sum.rgb+sum.a*textureLod(backgroundMap,st,0.).rgb+.075*textureLod(glow,st,0.).rgb;
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

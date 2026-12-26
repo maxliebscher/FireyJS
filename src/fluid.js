@@ -110,10 +110,10 @@ void main(){
   u+=.27*cross(grad/(length(grad)+.0001),at(aux,p).xyz);
   float phase=dot(p,vec3(1.71,.97,2.39))+seed;
   float feed=s.r*(.75+.25*sin(phase+time*11.)+.18*sin(time*6.+p.x*.5));
-  g.y=min(1.,g.y+.35*feed);
+  g.y=min(1.,g.y+.255*feed);
   float burn=min(g.y,.036*smoothstep(.15,.55,g.x+feed));
   g.y-=burn;
-  g.x=min(1.25,max(0.,g.x*.958-.006)+burn*1.52+.32*feed+.05*s.g);
+  g.x=min(1.25,max(0.,g.x*.947-.006)+burn*1.39+.32*feed+.05*s.g);
   g.z=min(1.,g.z*.991+burn*.68+.15*s.g);
   u+=N*(vec3(.003*feed*sin(phase+time*9.),.0038*g.x,.003*feed*cos(phase-time*7.)+.009*s.g)+wind/900.);
   u*=.945;
