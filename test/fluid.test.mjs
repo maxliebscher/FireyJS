@@ -70,7 +70,7 @@ test('fixed steps reuse pass objects, source storage and render targets after wa
       objects.add(mesh)
       objects.add(camera)
       objects.add(current)
-      objects.add(mesh.material.uniforms.source.value.image.data)
+      if(mesh.material.uniforms.source)objects.add(mesh.material.uniforms.source.value.image.data)
     }
   }
   const spread=createIgnition(new Mesh(),[{position:[.5,.5,.5],temperature:2}])
@@ -83,8 +83,54 @@ test('fixed steps reuse pass objects, source storage and render targets after wa
     for(let i=0;i<60;i++)f.update(1/60)
   }finally{globalThis.Uint8Array=original}
   assert.equal(objects.size,warm)
-  assert.equal(count,320)
+  assert.equal(count,32*17)
   assert.equal(current,null)
   f.dispose()
   assert.throws(()=>f.update(.1))
+})
+
+test('all production grids have integral fine and coarse sheets with no padding',async()=>{
+  const {fluidLevels}=await import('fireyjs/flow')
+  for(const [quality,width,height] of [['low',64,96],['medium',96,160],['high',160,256]]){
+    const [n,iterations,,h,cols]=fluidLevels[quality]
+    assert.equal(n,width)
+    assert.equal(h,height)
+    assert.equal(n%(2*cols),0)
+    assert.equal(iterations%2,0)
+    assert.equal((n*cols)*(h*n/cols),width**2*height)
+  }
+})
+
+test('playback unpacks the top slice and the next tile row of a tall atlas',()=>{
+  const frames=new Uint8Array(4*6*4*2)
+  frames[2*(2*24+5*4+1)]=132
+  frames[frames.length-1]=83
+  const player=playFluid({size:8,rows:12,n:4,h:6,samples:8,frames,brightness:[1],fps:30})
+  const image=player.texture.image
+  assert.equal(image.height,12)
+  assert.equal(image.data[(11*8+1)*4],132)
+  assert.equal(image.data[(11*8+7)*4+2],83)
+  player.dispose()
+})
+
+test('compile diagnostics poll parallel links and restore the context',async()=>{
+  const {monitorPrograms}=await import('../demo/fluid-compile.js')
+  let pending=true
+  function createProgram(){return {}}
+  function linkProgram(){}
+  const gl={createProgram,linkProgram,LINK_STATUS:1,getProgramParameter(p,key){
+    if(key===2&&pending){pending=false;return false}
+    return true
+  }}
+  const info={programs:[]}
+  const finish=monitorPrograms({getContext:()=>gl,info},{COMPLETION_STATUS_KHR:2})
+  const program=gl.createProgram()
+  info.programs.push({name:'Projection',id:7,program})
+  gl.linkProgram(program)
+  const [result]=await finish()
+  assert.equal(result.name,'Projection #7')
+  assert.ok(result.linked&&result.ms>=0)
+  assert.equal(pending,false)
+  assert.equal(gl.createProgram,createProgram)
+  assert.equal(gl.linkProgram,linkProgram)
 })

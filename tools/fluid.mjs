@@ -1,8 +1,10 @@
+import { serve } from './serve.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 
+const built=await serve()
 const server=await createServer({server:{host:'127.0.0.1',port:5183}})
 await server.listen()
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']})
@@ -11,20 +13,28 @@ try{
   const errors=[]
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   page.on('pageerror',e=>errors.push(e.message))
-  const base=server.resolvedUrls.local[0]+'?width=320&height=240&fluid='
+  // A development server can conceal an eliminated dynamic entry in dist.
+  await page.goto(built.url+'?gl&scene=match&paused')
+  await page.waitForFunction(()=>window.fireyLab&&document.body.dataset.ready==='true',null,{timeout:120000})
+  assert.equal(await page.evaluate(()=>fireyLab.metrics().id),'match')
+  await page.goto(built.url+'?compile&manual&quality=preview&width=320&height=240')
+  await page.waitForFunction(()=>window.fluid&&document.body.dataset.ready==='true',null,{timeout:120000})
+  const base=server.resolvedUrls.local[0]+'?compile&quality=preview&width=320&height=240&fluid='
   await page.goto(base+'vehicle&manual')
-  await page.waitForFunction(()=>window.fluid)
+  await page.waitForFunction(()=>window.fluid,null,{timeout:120000})
   const results=await page.evaluate(async()=>{
     const {createFluidFire,bakeFluid,playFluid,createFluidView}=await import('/src/flow.js')
-    const {r}=window.fluid
+    const {r,timings}=window.fluid
+    if(!timings.length||timings.some(t=>!t.linked||!Number.isFinite(t.ms)))throw Error('Missing program timings')
+    if(timings.filter(t=>t.name.startsWith('March ')).length!==1)throw Error('Unexpected march variants')
     fluid.draw(0)
     const initial=r.info.memory.textures
-    const cold=createFluidFire(r)
+    const cold=createFluidFire(r,{quality:"preview"})
     cold.update(.2)
     const empty=bakeFluid(r,cold,1).frames.every(v=>v===0)
     cold.dispose()
     const f=createFluidFire(r,{
-      sources:[{center:[.5,.18,.5],radius:.12}],
+      quality:"preview",sources:[{center:[.5,.18,.5],radius:.12}],
       obstacles:[{center:[.5,.4,.5],half:[.5,.035,.5]}]
     })
     f.update(.5)
@@ -35,7 +45,7 @@ try{
     const repeat=a.frames.every((v,i)=>v===b.frames[i])
     let below=0,above=0
     for(let i=0;i<a.frames.length;i+=2){
-      if(Math.floor(i/2/f.n)%f.n>=9)above+=a.frames[i]+a.frames[i+1]
+      if(Math.floor(i/2/f.n)%f.h>=9)above+=a.frames[i]+a.frames[i+1]
       else below+=a.frames[i]+a.frames[i+1]
     }
     const clip=playFluid(a)
@@ -57,13 +67,30 @@ try{
   assert.equal(results.above,0)
   assert.equal(results.gl,0)
   assert.equal(results.initial,results.final)
+  if(process.argv.includes('--high')){
+    for(const id of ['vehicle','house','tree']){
+      const start=Date.now()
+      await page.goto(built.url+'?compile&quality=high&width=320&height=240&manual&fluid='+id,{timeout:120000})
+      await page.waitForFunction(()=>document.body.dataset.ready==='true',null,{timeout:120000})
+      const metrics=await page.evaluate(()=>{
+        const {fire,r,timings}=fluid
+        return {n:fire.n,h:fire.h,gl:r.getContext().getError(),timings}
+      })
+      console.log(id,Date.now()-start,'ms to ready',metrics)
+      assert.equal(metrics.n,160)
+      assert.equal(metrics.h,256)
+      assert.equal(metrics.gl,0)
+      assert.ok(metrics.timings.length>10)
+      assert.ok(metrics.timings.every(t=>t.linked&&t.ms>=0))
+    }
+  }
   if(process.argv.includes('--frames')){
     await mkdir('test-results/flow',{recursive:true})
     for(const id of ['vehicle','house','tree']){
-      await page.goto(base+id+'&manual')
-      await page.waitForFunction(()=>window.fluid)
+      await page.goto(base.replace('preview','low').replace('320','640').replace('240','420')+id+'&manual')
+      await page.waitForFunction(()=>window.fluid,null,{timeout:120000})
       let last=0
-      for(const frame of id==='tree'?[30,150,300]:[22,46,70]){
+      for(const frame of id==='tree'?[30,150,300]:[24,48,78]){
         const url=await page.evaluate(n=>{fluid.draw(n);return fluid.r.domElement.toDataURL()},frame-last)
         await writeFile('test-results/flow/'+id+frame+'.png',Buffer.from(url.split(',')[1],'base64'))
         last=frame
@@ -74,4 +101,5 @@ try{
 }finally{
   await browser.close()
   await server.close()
+  await built.close()
 }

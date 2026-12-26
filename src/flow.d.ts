@@ -2,8 +2,8 @@ import type { Vector3, Object3D, Mesh, Texture, WebGLRenderer, PerspectiveCamera
 type XYZ = [number, number, number]
 type Shape = {center:XYZ} & ({half:XYZ} | {radius:number})
 type Source = Shape & {power?:number, smoke?:number}
-type Quality = 'low'|'medium'|'high'
-export const fluidLevels: Record<Quality,[number,number,number]>
+type Quality = 'preview'|'low'|'medium'|'high'
+export const fluidLevels: Record<Quality,[number,number,number,number,number]>
 interface Clock {
   update(seconds:number):void
   seek(seconds:number):void
@@ -12,17 +12,27 @@ interface Clock {
 interface Volume extends Clock {
   readonly texture:Texture
   light:PointLight
+  h:number
+  rows:number
   n:number
   size:number
   samples:number
 }
-interface Live extends Volume { reset():void }
+interface Live extends Volume {
+  compile():Promise<unknown[]>
+  reset():void
+  readonly coordA:Texture
+  readonly coordB:Texture
+  readonly blend:number
+}
 interface Clip {
   frames:Uint8Array
   brightness:Float32Array
   fps:number
   size:number
   samples:number
+  h:number
+  rows:number
   n:number
 }
 interface Domain { origin?:Vector3, edge?:number }
@@ -36,7 +46,9 @@ export function createFluidFire(renderer:WebGLRenderer,options?:Domain & {
   quality?:Quality,seed?:number,wind?:Vector3,sources?:Source[],obstacles?:(Shape|Mesh)[],spread?:Ignition
 }):Live
 export function createFluidView(renderer:WebGLRenderer,fire:Volume,options?:Domain):{
-  render(scene:Scene,camera:PerspectiveCamera):void
+  readonly irradiance:Texture
+  compile(scene?:Scene,camera?:PerspectiveCamera,mirror?:boolean):Promise<void>
+  render(scene:Scene,camera:PerspectiveCamera,reuseLight?:boolean):void
   dispose():void
 }
 export function bakeFluid(renderer:WebGLRenderer,fire:Live,count:number,stride?:number):Clip
