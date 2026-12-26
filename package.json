@@ -39,7 +39,7 @@
     "film": "node tools/film.mjs",
     "bundle": "npm run test:package && node tools/bundle.mjs"
   },
-  "peerDependencies": { "three": ">=0.185.1 <0.188" },
+  "peerDependencies": { "three": ">=0.185.1 <0.189" },
   "devDependencies": {
     "playwright": "1.62.1",
     "three": "0.185.1",
