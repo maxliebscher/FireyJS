@@ -1,3 +1,4 @@
+import {atlas} from "../src/fluid.js"
 import * as T from 'three'
 import {createFluidFire,dt,fluidLevels} from '../src/fluid.js'
 import {createFluidView} from '../src/fluid-view.js'
@@ -35,16 +36,34 @@ function box(x,y,z,w,h,d,color,solid=false){
   return mesh(new T.BoxGeometry(w,h,d),color,x,y,z)
 }
 function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
-box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x36302a).material.roughness=vehicle?.32:.93
+const ground=box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x36302a)
+ground.material.roughness=vehicle?.32:.93
 for(let i=0;i<90;i++){
   const x=rand()*6-3,z=-rand()*2-.3
   const h=.28+rand()*.45
   for(let j=0;j<5;j++)mesh(new T.ConeGeometry((.17+rand()*.08)*(1-j*.16),h*.52,7),0x111d1b,x,h*(.2+j*.13),z)
 }
+const sky=mesh(new T.SphereGeometry(12,32,16),0,0,0,0)
+sky.material=new T.ShaderMaterial({side:T.BackSide,
+  vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 dir; void main(){
+    gl_FragColor=vec4(mix(${vehicle?'vec3(.024,.043,.074)':'vec3(.55,.21,.115)'},${vehicle?'vec3(.002,.005,.018)':'vec3(.048,.051,.121)'},smoothstep(-.075,.26,normalize(dir).y)),1.);
+  }`})
 let spread
 if(vehicle){
   const paint=0x516174
   box(.5,.103,.5,.72,.106,.29,paint,true)
+  box(.5,.062,.5,.736,.028,.296,0x15161a)
+  box(.5,.123,.5,.721,.006,.294,0x20232b)
+  for(const z of [.398,.602]){
+    box(.866,.123,z,.013,.032,.081,0x7f0e08).material.emissive.set(0x670700)
+    box(.866,.063,z,.024,.021,.027,0x111215)
+  }
+  box(.866,.108,.5,.013,.03,.067,0xb6b8ad)
+  for(const x of [.41,.59]){
+    box(x,.137,.653,.043,.006,.006,0x22222a)
+    box(x+.04,.105,.651,.003,.085,.003,0x22222a)
+  }
   box(.51,.251,.5,.305,.022,.28,paint,true)
   for(const s of [-1,1]){
     for(const k of [-1,1]){
@@ -55,7 +74,7 @@ if(vehicle){
       ignite(x,.168,z,.084)
     }
     box(.808,.19,.5+s*.1,.015,.08,.019,paint)
-    box(.5,.078,.5+s*.24,1.2,.005,.009,0x99978c)
+    box(.5,.001,.5+s*.34,3,.001,.014,0x99978c)
   }
   box(.81,.228,.5,.09,.015,.375,paint,true)
   ignite(.5,.207,.5,.168)
@@ -90,14 +109,37 @@ if(vehicle){
   box(.5,.217,.765,.437,.02,.2,wood,true)
   ignite(.4,.1,.76,.116)
   ignite(.63,.33,.74,.116)
+  ignite(.735,.38,.698,.098)
+  ignite(.684,.494,.637,.09)
+  for(let i=0;i<8;i++)box(.5,.415+i*.018,.5,.56,.018,.35-i*.042,wood)
+  box(.5,.02,.774,.46,.04,.205,wood)
   ignite(.174,.364,.59,.103,.25,1)
 }
 const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
+// Reflect the gas across the road plane. Rough patches break up the reflection.
+const gas={value:fire.texture}
+ground.material.onBeforeCompile=shader=>{
+  shader.uniforms.gas=gas
+  shader.vertexShader='varying vec3 road;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroad=(modelMatrix*vec4(position,1.)).xyz;')
+  shader.fragmentShader='varying vec3 road;uniform sampler2D gas;\n'+atlas(fire.n)+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float grit=fract(sin(dot(floor(road.xz*640.),vec2(17.3,93.1)))*4781.);
+    outgoingLight*=.58+.6*grit;
+    vec3 ray=reflect(normalize(road-cameraPosition),vec3(0,1,0));
+    float wet=smoothstep(.35,1.4,sin(road.x*16.+sin(road.z*32.))+sin(road.z*41.)+.8*grit);
+    float t=(.5-road.z)/ray.z;
+    vec3 p=road+t*ray;
+    p.x+=.13*(grit-.5);
+    if(t>0.&&all(greaterThan(p,vec3(0)))&&all(lessThan(p,vec3(1)))){
+      float heat=field(gas,p*N-.5).x;
+      outgoingLight+=vec3(.8,.19,.021)*heat*heat*(.06+wet*.55);
+    }
+    #include <opaque_fragment>`)
+}
 const view=createFluidView(r,fire)
 scene.add(fire.light)
 fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
-camera.position.set(vehicle?1.26:-.26,.53,2.13)
-camera.lookAt(.5,.423,.5)
+camera.position.set(vehicle?1.26:-.26,vehicle?.46:.53,2.13)
+camera.lookAt(.5,vehicle?.346:.423,.5)
 function resize(){
   const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
   r.setSize(w,h)
@@ -108,6 +150,7 @@ resize()
 onresize=resize
 function draw(steps){
   fire.update(steps*dt)
+  gas.value=fire.texture
   view.render(scene,camera)
 }
 window.fluid={draw,fire,r}
@@ -126,6 +169,7 @@ if(params.has('bench')){
   r.setAnimationLoop(t=>{
     fire.update(Math.min(.1,(t-last)/1000))
     last=t
-    view.render(scene,camera)
+    gas.value=fire.texture
+  view.render(scene,camera)
   })
 }
