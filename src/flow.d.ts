@@ -46,7 +46,7 @@ export function createFluidFire(renderer:WebGLRenderer,options?:Domain & {
   quality?:Quality,seed?:number,cooling?:number,wind?:Vector3,gusts?:number,sources?:Source[],obstacles?:(Shape|Mesh)[],spread?:Ignition
 }):Live
 export function createFluidView(renderer:WebGLRenderer,fire:Volume,options?:Domain & {smokeHeight?:number}):{
-  set growth(value:number)
+  growth:number
   readonly irradiance:Texture
   compile(scene?:Scene,camera?:PerspectiveCamera,mirror?:boolean):Promise<void>
   render(scene:Scene,camera:PerspectiveCamera,reuseLight?:boolean):void

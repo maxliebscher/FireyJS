@@ -89,7 +89,7 @@ export async function launch(){
     obstacles:obstacles.map(o=>o.isMesh?o:local(o)),spread,
     cooling:tree?.087:id==='house'?.032:.055,wind:new T.Vector3(.028,0,0),gusts:.235})
   batchTrim(scene,ground)
-  const view=createFluidView(r,fire,{origin,smokeHeight:vehicle?.49:tree?.8:.73})
+  const view=createFluidView(r,fire,{origin,smokeHeight:vehicle?.435:tree?.78:.675})
   scene.add(fire.light)
   fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
   camera.position.set(vehicle?1.32:tree?-.24:-.145,vehicle?.365:.445,vehicle?1.82:tree?1.99:2.24)

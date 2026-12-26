@@ -21,7 +21,7 @@ export function lightRig(renderer,scene,fire,view,id,ground){
     samples.push(spot)
     scene.add(spot,spot.target)
   }
-  const warm={value:view.irradiance}
+  const warm={value:view.irradiance},gain={value:1}
   const lit=T.ShaderChunk.lights_fragment_begin.replace(
     'getSpotLightInfo( spotLight, geometryPosition, directLight );',
     'getSpotLightInfo( spotLight, geometryPosition, directLight ); directLight.color*=thermalPower;')
@@ -40,19 +40,21 @@ export function lightRig(renderer,scene,fire,view,id,ground){
     m.onBeforeCompile=(shader,r)=>{
       previous.call(m,shader,r)
       shader.uniforms.heatVolume=warm
-      shader.vertexShader='uniform sampler2D heatVolume;varying float thermalPower;\n'+shader.vertexShader.replace(
+      shader.uniforms.fireGain=gain
+      shader.vertexShader='uniform float fireGain;uniform sampler2D heatVolume;varying float thermalPower;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
-        thermalPower=clamp(sqrt(textureLod(heatVolume,vec2(.5),14.).x*38.),0.,3.2);`)
+        thermalPower=fireGain*clamp(sqrt(textureLod(heatVolume,vec2(.5),14.).x*38.),0.,3.2);`)
       shader.fragmentShader='varying float thermalPower;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',fireLit)
     }
   })
   return time=>{
+    gain.value=.18+.82*view.growth
     const power=fire.light.intensity
     for(let i=0;i<3;i++){
       const a=time*4.6+i*2.7
       samples[i].position.set((house?.62:.5)+(i-1)*.14+.029*Math.sin(a),
         (house?.49:tree?.44:.36)+.047*Math.cos(a*1.35),(house?.859:.56)+.138*Math.sin(a*.51))
-      samples[i].intensity=power*(tree?3.6:house?3.3:6.4)*(1+.12*Math.sin(a))
+      samples[i].intensity=power*(tree?3.8:house?3.3:5.7)*(1+.12*Math.sin(a))
     }
   }
 }
