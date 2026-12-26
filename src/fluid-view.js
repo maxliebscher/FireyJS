@@ -6,7 +6,7 @@ uniform sampler2D gas,depthMap;
 uniform mat4 rays;
 uniform vec3 eye,origin;
 uniform vec2 resolution;
-uniform float edge;
+uniform float edge,temperatureScale;
 out vec4 result;
 // Wien approximation to Planck radiance at 650, 550 and 450 nm.
 vec3 flame(float t){
@@ -31,24 +31,24 @@ void main(){
     vec3 q=p*N-.5;
     vec3 g=field(gas,q).xyz;
     if(g.x+g.z>.001){
-      vec3 a=p*43.+g.zxy*4.;
+      vec3 a=p*43.+vec3(g.z,g.x*temperatureScale,0.)*4.;
       vec3 fold=sin(a.yzx+sin(a.zxy))*cos(a.zxy*.67)+.42*sin(a*2.7+a.yzx);
       g=field(gas,q+fold*N*.028).xyz;
     }
     if(g.x+g.z<.004)continue;
     vec3 border=min(p,1.-p);
-    float fade=smoothstep(0.,.16,min(border.x,border.z))*pow(smoothstep(0.,.31,1.-p.y),2.)*smoothstep(0.,ds*1.5,farT-t);
-    float hot=smoothstep(.26,1.08,g.x);
+    float fade=smoothstep(0.,.16,min(border.x,border.z))*pow(smoothstep(0.,.37,1.-p.y),3.)*smoothstep(0.,ds*1.5,farT-t);
+    float hot=smoothstep(.26,1.08,g.x*temperatureScale);
     float soot=g.z*(1.-hot);
     float shadow=0.,light=0.;
     if(soot>.01){
       for(int j=1;j<=5;j++){
         vec3 h=field(gas,q-vec3(0.,float(j)*N*.045,0.)).xyz;
-        light+=h.x*h.x*exp(-shadow);
+        light+=temperatureScale*temperatureScale*h.x*h.x*exp(-shadow);
         shadow+=h.z*.85;
       }
     }
-    vec3 scatter=vec3(.019,.022,.03)*exp(-shadow)+vec3(.18,.018,.002)*light;
+    vec3 scatter=vec3(.019,.022,.03)*exp(-shadow)+vec3(.23,.025,.002)*light;
     float density=soot*22.+hot*9.;
     float opacity=1.-exp(-density*ds*fade);
     rgb+=trans*opacity*(flame(hot)*hot*9.+scatter*soot*22.)/max(.001,density);
@@ -82,7 +82,7 @@ void main(){
 export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
   const sceneMap=new WebGLRenderTarget(1,1,{type:HalfFloatType,depthTexture:new DepthTexture(1,1)})
   const medium=new WebGLRenderTarget(1,1,{type:HalfFloatType,depthBuffer:false})
-  const u={eye:{value:new Vector3()},origin:{value:origin},edge:{value:edge},gas:{value:null},
+  const u={temperatureScale:{value:fire.temperatureScale??1},eye:{value:new Vector3()},origin:{value:origin},edge:{value:edge},gas:{value:null},
     rays:{value:new Matrix4()},resolution:{value:new Vector2()},screen:{value:new Vector2()},
     depthMap:{value:sceneMap.depthTexture},backgroundMap:{value:sceneMap.texture},medium:{value:medium.texture}}
   const volume=pass(u,atlas(fire.n)+'\n#define STEPS '+fire.samples+'\n'+march)

@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Mesh} from 'three'
+import {createIgnition,playFluid} from 'fireyjs/flow'
+
+test('ignition conserves fuel before the front, spends only burning fuel and resets in place',()=>{
+  const mesh=new Mesh()
+  mesh.position.x=.25
+  const spread=createIgnition(mesh,[0,.05,.1,.4].map((x,i)=>({
+    position:[x,0,0],threshold:.25,temperature:i?0:1,fuel:1
+  })),{reach:.1})
+  const [a,b,c,d]=spread.points
+  assert.equal(a.center[0],.25)
+  spread.step(.5)
+  assert.deepEqual(spread.points.map(p=>p.fuel),[.5,1,1,1])
+  spread.step(.5)
+  assert.equal(a.power,0)
+  assert.equal(b.fuel,.5)
+  assert.equal(c.fuel,1)
+  spread.step(2)
+  assert.equal(d.heat,0)
+  assert.equal(c.fuel,0)
+  spread.reset()
+  assert.equal(a,spread.points[0])
+  assert.equal(a.power,1)
+  assert.equal(b.heat,0)
+})
+
+test('playback reuses storage, skips atlas padding, clamps or loops and releases texture',()=>{
+  const frames=new Uint8Array(2*24**3*2)
+  frames[frames.length-1]=91
+  const clip={n:24,size:120,samples:48,frames,brightness:[1,2],fps:10}
+  for(const loop of [true,false]){
+    const f=playFluid(clip,{loop})
+    let releases=0
+    const pixels=f.texture.image.data
+    f.texture.addEventListener('dispose',()=>releases++)
+    f.seek(.1)
+    assert.equal(pixels[(119*120+95)*4+2],91)
+    for(let i=0;i<100;i++)f.seek(i*.1)
+    f.seek(.2)
+    assert.equal(f.light.intensity,loop?1:2)
+    assert.equal(pixels,f.texture.image.data)
+    f.dispose()
+    assert.equal(releases,1)
+  }
+})

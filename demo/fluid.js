@@ -36,7 +36,7 @@ function box(x,y,z,w,h,d,color,solid=false){
   return mesh(new T.BoxGeometry(w,h,d),color,x,y,z)
 }
 function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
-const ground=box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x36302a)
+const ground=box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x28251c)
 ground.material.roughness=vehicle?.32:.93
 for(let i=0;i<90;i++){
   const x=rand()*6-3,z=-rand()*2-.3
@@ -81,7 +81,7 @@ if(vehicle){
   box(.5,.16,.03,4,.09,.025,0x787777)
   for(let i=-5;i<6;i++)box(.3*i,.105,.03,.026,.21,.03,0x474440)
 }else if(tree){
-  const trunk=mesh(new T.CylinderGeometry(.011,.043,.48,10),0x4b3324,.5,.24,.5)
+  const trunk=mesh(new T.CylinderGeometry(.011,.043,.5,10),0x251810,.5,.24,.5)
   const samples=[{position:[.015,-.15,.048],radius:.077,temperature:2},{position:[.015,-.05,.048]}]
   for(let i=0;i<54;i++){
     const a=rand()*6.28,d=.235*Math.sqrt(rand()),x=d*Math.sin(a),z=d*Math.cos(a),y=.29+rand()*.28-d*.22
@@ -111,6 +111,7 @@ if(vehicle){
   ignite(.63,.33,.74,.116)
   ignite(.735,.38,.698,.098)
   ignite(.684,.494,.637,.09)
+  for(let j=0;j<11;j++)box(.5,.55-j*.016,.513+j*.021,.672,.009,.032,0x423232).rotation.x=.64
   for(let i=0;i<8;i++)box(.5,.415+i*.018,.5,.56,.018,.35-i*.042,wood)
   box(.5,.02,.774,.46,.04,.205,wood)
   ignite(.174,.364,.59,.103,.25,1)
@@ -123,15 +124,15 @@ ground.material.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 road;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroad=(modelMatrix*vec4(position,1.)).xyz;')
   shader.fragmentShader='varying vec3 road;uniform sampler2D gas;\n'+atlas(fire.n)+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float grit=fract(sin(dot(floor(road.xz*640.),vec2(17.3,93.1)))*4781.);
-    outgoingLight*=.58+.6*grit;
+    outgoingLight*=.78+.24*grit;
     vec3 ray=reflect(normalize(road-cameraPosition),vec3(0,1,0));
     float wet=smoothstep(.35,1.4,sin(road.x*16.+sin(road.z*32.))+sin(road.z*41.)+.8*grit);
     float t=(.5-road.z)/ray.z;
     vec3 p=road+t*ray;
-    p.x+=.13*(grit-.5);
-    if(t>0.&&all(greaterThan(p,vec3(0)))&&all(lessThan(p,vec3(1)))){
+    p.x+=.058*(grit-.5);
+    if(${vehicle}&&t>0.&&all(greaterThan(p,vec3(0)))&&all(lessThan(p,vec3(1)))){
       float heat=field(gas,p*N-.5).x;
-      outgoingLight+=vec3(.8,.19,.021)*heat*heat*(.06+wet*.55);
+      outgoingLight+=vec3(.8,.19,.021)*heat*heat*(.12+wet*.52);
     }
     #include <opaque_fragment>`)
 }
@@ -139,7 +140,7 @@ const view=createFluidView(r,fire)
 scene.add(fire.light)
 fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
 camera.position.set(vehicle?1.26:-.26,vehicle?.46:.53,2.13)
-camera.lookAt(.5,vehicle?.346:.423,.5)
+camera.lookAt(.5,vehicle?.38:.423,.5)
 function resize(){
   const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
   r.setSize(w,h)

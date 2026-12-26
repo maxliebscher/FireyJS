@@ -1,0 +1,43 @@
+import type { Vector3, Object3D, Texture, WebGLRenderer, PerspectiveCamera, Scene, PointLight } from 'three'
+type XYZ = [number, number, number]
+type Shape = {center:XYZ} & ({half:XYZ} | {radius:number})
+type Source = Shape & {power?:number, smoke?:number}
+type Quality = 'low'|'medium'|'high'
+export const fluidLevels: Record<Quality,[number,number,number]>
+interface Clock {
+  update(seconds:number):void
+  seek(seconds:number):void
+  dispose():void
+}
+interface Volume extends Clock {
+  readonly texture:Texture
+  light:PointLight
+  n:number
+  size:number
+  samples:number
+}
+interface Live extends Volume { reset():void }
+interface Clip {
+  frames:Uint8Array
+  brightness:Float32Array
+  fps:number
+  size:number
+  samples:number
+  n:number
+}
+interface Domain { origin?:Vector3, edge?:number }
+interface Ignition {
+  points:Array<{center:XYZ, heat:number, threshold:number, fuel:number, power:number, radius:number}>
+  step(dt:number):void
+  reset():void
+}
+export function createIgnition(mesh:Object3D,samples:Array<{position:XYZ,temperature?:number,threshold?:number,fuel?:number,radius?:number}>,options?:Domain & {reach?:number}):Ignition
+export function createFluidFire(renderer:WebGLRenderer,options?:{
+  quality?:Quality,seed?:number,wind?:Vector3,sources?:Source[],obstacles?:Shape[],spread?:Ignition
+}):Live
+export function createFluidView(renderer:WebGLRenderer,fire:Volume,options?:Domain):{
+  render(scene:Scene,camera:PerspectiveCamera):void
+  dispose():void
+}
+export function bakeFluid(renderer:WebGLRenderer,fire:Live,count:number,stride?:number):Clip
+export function playFluid(clip:Clip,options?:{loop?:boolean}):Volume
