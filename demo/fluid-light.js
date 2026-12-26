@@ -28,7 +28,7 @@ export function lightRig(renderer,scene,fire,view,id,ground){
   const seen=new Set()
   scene.traverse(o=>{
     if(!o.isMesh||!o.material.isMeshStandardMaterial)return
-    o.castShadow=o!==ground&&!o.material.transparent
+    o.castShadow=o!==ground&&!o.material.transparent&&o.position.z>=0&&!o.userData.distant
     o.receiveShadow=true
     const m=o.material
     if(seen.has(m))return
@@ -69,15 +69,15 @@ export function asphalt(renderer,ground,camera,scene,view){
       float wet=smoothstep(.04,.76,sin(road.x*10.+sin(road.z*25.))+sin(road.z*26.+road.x*3.)+.45*grit);
       vec2 uv=gl_FragCoord.xy/roadScreen;
       uv.y=1.-uv.y;
-      uv+=vec2(.003,.01)*(grit-.5)*(1.3-wet);
-      float lod=mix(3.2,.65,wet);
+      uv+=vec2(.002,.006)*(grit-.5)*(1.3-wet);
+      float lod=mix(2.5,.4,wet);
       vec3 mirror=textureLod(reflectionMap,uv,lod).rgb;
       float grazing=pow(1.-max(0.,dot(normalize(cameraPosition-road),vec3(0,1,0))),3.);
       vec2 car=abs(road.xz-.5);
       float contact=length((car-vec2(.245,.153))*vec2(13.,20.));
       float chassis=length(max(car-vec2(.277,.109),vec2(0)));
       float occlusion=(1.-.84*exp(-contact*contact))*(.25+.75*smoothstep(0.,.122,chassis));
-      outgoingLight=(outgoingLight*(.9+.2*grit)+mirror*(.085+wet*.87)*(.43+grazing))*occlusion;
+      outgoingLight=(outgoingLight*(.9+.2*grit)+mirror*(.23+wet*.91)*(.43+grazing))*occlusion;
       #include <opaque_fragment>`)
   }
   return ()=>{
@@ -111,8 +111,8 @@ export function flakes(scene,rand,sites){
       const {p,phase,speed,size}=seeds[i]
       const age=(time*speed*.57+phase)%1,a=age*10+i
       const scale=(p.power>0&&time>age?size*(1-age):0)
-      dummy.position.set(p.center[0]+age*(.13+.14*Math.sin(i))+.026*Math.cos(a),
-        p.center[1]+age*.74,p.center[2]+.16*Math.sin(i*4)+.04*Math.sin(a))
+      dummy.position.set(p.center[0]+age*(.018+.19*Math.sin(i))+.026*Math.cos(a),
+        p.center[1]+age*.74,p.center[2]+age*.19*Math.sin(i*4)+.04*Math.sin(a))
       dummy.rotation.set(i,age*18,.52*Math.sin(a))
       dummy.scale.set(scale,scale*3.1,scale)
       dummy.updateMatrix()

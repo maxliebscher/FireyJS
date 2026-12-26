@@ -21,7 +21,7 @@ function loft(rows,steps,point){
 
 const randDust=i=>Math.abs(Math.sin(i*743.111))
 
-export function coupe({mesh,box,obstacles,ignite}){
+export function coupe({mesh,box,obstacles,ignite,sources}){
   const paint=0x465061,trim=0x141418
   function panel(g,color){
     const part=mesh(g,color,0,0,0,.39)
@@ -60,7 +60,7 @@ export function coupe({mesh,box,obstacles,ignite}){
       #include <opaque_fragment>`)
   }
   box(.5,.081,.5,.75,.062,.27,trim)
-  obstacles.push({center:[.5,.091,.5],half:[.38,.058,.15]})
+  obstacles.push({center:[.5,.097,.5],half:[.38,.052,.15]})
   function cabin(t,u){
     const s=Math.sin(Math.PI*t)
     return [.273+.494*t,.145+.106*s**.82-.018*u*u,.5+u*(.138-.029*s)]
@@ -94,8 +94,10 @@ export function coupe({mesh,box,obstacles,ignite}){
         const a=j*Math.PI/5
         box(x+.025*Math.cos(a),.079+.025*Math.sin(a),z+.019*s,.042,.005,.004,0x939597).rotation.z=a+.18
       }
-      ignite(x,.159,z,.079,.77)
+      ignite(x,.098,.5+s*.173,.05,.54)
     }
+    sources.push({center:[.51,.021,.5+s*.144],half:[.094,.011,.028],power:.23,jet:[0,s*.14]})
+    ignite(.88,.057,.5+s*.121,.051,.58)
     box(.818,.2,.5+s*.103,.016,.095,.009,trim).rotation.z=-.23
     box(.83,.249,.5+s*.194,.074,.025,.005,trim).rotation.z=.13
     box(.5,.001,.5+s*.35,3,.001,.012,0x938e7e)
@@ -112,9 +114,9 @@ export function coupe({mesh,box,obstacles,ignite}){
   for(const s of [-1,1])for(let i=0;i<3;i++)
     box(.897,.117,.5+s*(.067+i*.025),.005,.012,.018,0x850d04).material.emissive.set(0xce1305)
   for(let i=-5;i<=5;i++)box(.89,.042,.5+.023*i,.045,.02,.004,trim)
-  ignite(.469,.182,.5,.139)
-  ignite(.616,.207,.554,.123)
-  ignite(.608,.21,.428,.114)
+  ignite(.469,.182,.5,.108)
+  ignite(.616,.207,.554,.105)
+  ignite(.608,.21,.428,.1)
   for(let i=0;i<3;i++)box(.5,.13+i*.038,.018,5,.036,.018,0x72737b).rotation.x=(i===1?1:-1)*.43
   for(let i=-5;i<7;i++)box(.3*i,.105,-.003,.026,.21,.03,0x474440)
 }
@@ -191,7 +193,7 @@ export function cottage({box,obstacles,sources}){
   // Jets terminate just inside the facade. The pressure projection and the
   // roof voxels turn the horizontal momentum around the two overhangs.
   for(const [x,lo,hi] of openings){
-    sources.push({center:[x,lo+.46*(hi-lo),.628],half:[.044,.39*(hi-lo),.039],
+    sources.push({center:[x,lo+.46*(hi-lo),.64],half:[.04,.36*(hi-lo),.042],
       power:x===.5?.96:.77,jet:[(x-.5)*1.3,lo>.2?.76:1]})
   }
   sources.push({center:[.274,.307,.404],half:[.042,.05,.04],power:.16,smoke:.93,jet:[-.88,0]})
@@ -261,7 +263,7 @@ export function grove({scene,mesh,rand}){
   const foliage=new T.InstancedMesh(spray(),new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide,shadowSide:T.FrontSide}),count*124)
   const o=new T.Object3D(),color=new T.Color()
   for(let i=0;i<count;i++){
-    const x=rand()*7-3,z=-rand()*2.2-.15,h=.18+rand()**1.6*.94
+    const x=rand()*7-3,z=-rand()*2.2-.15,h=.17+rand()**1.6*.81
     mesh(new T.CylinderGeometry(.005,h*.026,h,7),0x241d1c,x,h*.5,z)
     for(let k=0;k<4;k++){
       const dx=rand()-.5,dz=rand()-.5
@@ -269,7 +271,7 @@ export function grove({scene,mesh,rand}){
       limb.rotation.set(dz,0,-dx)
       for(let j=0;j<31;j++){
         const d=rand()*.21*h,a=rand()*6.28
-        const r=h*(.042+.106*rand())
+        const r=h*(.035+.068*rand())
         o.position.set(x+h*.5*dx+Math.cos(a)*d,h*(.85+.24*rand())-d*.43,z+h*.5*dz+Math.sin(a)*d)
         o.rotation.set(rand(),rand(),rand())
         o.scale.set(r,r*.85,r*1.1)
@@ -280,6 +282,7 @@ export function grove({scene,mesh,rand}){
       }
     }
   }
+  foliage.userData.distant=true
   scene.add(foliage)
   const brush=new T.InstancedMesh(foliage.geometry,foliage.material,1300)
   for(let j=0;j<brush.count;j++){
@@ -291,6 +294,7 @@ export function grove({scene,mesh,rand}){
     brush.setMatrixAt(j,o.matrix)
     brush.setColorAt(j,color.setHSL(.16+.16*rand(),.32,.014+.03*rand()))
   }
+  brush.userData.distant=true
   scene.add(brush)
 }
 
@@ -298,27 +302,46 @@ export function oak({scene,mesh,rand}){
   const trunk=new T.Group()
   trunk.position.set(.5,0,.5)
   scene.add(trunk)
+  // Irregular flutes run along each bough. Build the bark as one mesh.
+  const xyz=[],rgb=[],indices=[]
   function limb(a,b,r,s){
-    const direction=new T.Vector3().subVectors(b,a)
-    const o=mesh(new T.CylinderGeometry(s,r,direction.length()+.002,7),0x362419,0,0,0)
-    o.position.lerpVectors(a,b,.5)
-    o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize())
-    trunk.add(o)
+    const axis=b.clone().sub(a).normalize()
+    const u=new T.Vector3(0,0,1).cross(axis).normalize()
+    const v=axis.clone().cross(u)
+    const n=r>.012?24:7,start=xyz.length/3
+    for(let j=0;j<=4;j++)for(let i=0;i<n;i++){
+      const angle=i*2*Math.PI/n,t=j/4,f=randDust(i+start)
+      const radius=(r+(s-r)*t)*(.87+.25*f+.08*Math.sin(i+j))
+      const q=a.clone().lerp(b,t).addScaledVector(axis,(t-.5)*r*.58)
+      q.addScaledVector(u,radius*Math.cos(angle)).addScaledVector(v,radius*Math.sin(angle))
+      xyz.push(q.x,q.y,q.z)
+      const c=.021+.046*f
+      rgb.push(c,c*.54,c*.34)
+      if(j){
+        const x=start+j*n+i,y=start+j*n+(i+1)%n
+        indices.push(x-n,y-n,x,x,y-n,y)
+      }
+    }
   }
-  const leaves=new T.InstancedMesh(blade(),new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.92}),5040)
+  const leaves=new T.InstancedMesh(blade(),new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.92}),9072)
   scene.add(leaves)
-  const sites=[{position:[.014,.061,.031],radius:.056,temperature:2},{position:[.018,.151,.02],threshold:.36,radius:.05}]
+  const sites=[{position:[.014,.061,.031],radius:.056,temperature:2},{position:[.018,.151,.02],threshold:.47,radius:.046},{position:[.049,.239,.032],threshold:.32,radius:.046},
+    {position:[.12,.29,.019],threshold:.23,radius:.044},{position:[.19,.35,.01],threshold:.18,radius:.043}]
   const origins=[],dummy=new T.Object3D(),color=new T.Color()
   const base=new T.Vector3(0,0,0),fork=new T.Vector3(.012,.18,0)
-  limb(base,fork,.035,.021)
+  const bend=new T.Vector3(-.011,.092,.008)
+  limb(base,bend,.039,.025)
+  limb(bend,fork,.026,.021)
+  const spine=[fork,new T.Vector3(-.019,.257,.012),new T.Vector3(.006,.345,-.019),new T.Vector3(.018,.406,0)]
+  for(let i=0;i<3;i++)limb(spine[i],spine[i+1],.022-.005*i,.017-.005*i)
   for(let k=0;k<7;k++){
     const a=k*2.4
     limb(new T.Vector3(.078*Math.sin(a),.002,.073*Math.cos(a)),new T.Vector3(0,.071,0),.005,.023)
   }
   for(let i=0;i<14;i++){
     const a=i*2.4,r=.235-.012*i
-    const elbow=new T.Vector3(r*.41*Math.cos(a),.22+.012*i,r*.37*Math.sin(a))
-    const root=fork.clone().multiplyScalar(.65+.35*randDust(i+7))
+    const elbow=new T.Vector3(r*.41*Math.cos(a),.235+.013*i,r*.37*Math.sin(a))
+    const root=spine[Math.floor(i/5)].clone().lerp(spine[Math.floor(i/5)+1],i%5*.18)
     const knee=root.clone().lerp(elbow,.48)
     knee.z+=.021*Math.sin(a*4)
     knee.y+=.012
@@ -332,17 +355,27 @@ export function oak({scene,mesh,rand}){
         const c=b+.63*(k-1)
         const end=tip.clone().add(new T.Vector3(.068*Math.cos(c),.012+.069*rand(),.068*Math.sin(c)))
         limb(tip,end,.004,.001)
-        sites.push({position:end.toArray(),radius:.039+.014*rand(),threshold:1.55+rand(),temperature:i===3&&j===0&&k===1?4:0,fuel:16})
-        for(let l=0;l<40;l++){
-          const pos=end.clone().lerp(tip,rand()*.5).add(trunk.position)
-          pos.x+=(rand()-.5)*.084
-          pos.y+=(rand()-.5)*.068
-          pos.z+=(rand()-.5)*.085
-          origins.push({pos,site:sites.length-1,phase:rand()*6.28,size:.009+rand()*.016,drop:rand()*14+1})
+        sites.push({position:end.toArray(),radius:.039+.014*rand(),threshold:1.06+rand(),temperature:0,fuel:16})
+        for(let twig=0;twig<3;twig++){
+          const bud=end.clone().add(new T.Vector3((rand()-.5)*.084,rand()*.047,(rand()-.5)*.079))
+          limb(end,bud,.0016,.00045)
+          for(let l=0;l<24;l++){
+            const pos=bud.clone().lerp(end,rand()*.8).add(trunk.position)
+            pos.x+=(rand()-.5)*.084
+            pos.y+=(rand()-.5)*.068
+            pos.z+=(rand()-.5)*.085
+            origins.push({pos,site:sites.length-1,phase:rand()*6.28,size:.009+rand()*.016,drop:rand()*14+1})
+          }
         }
       }
     }
   }
+  const bark=new T.BufferGeometry()
+  bark.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  bark.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  bark.setIndex(indices)
+  bark.computeVertexNormals()
+  trunk.add(new T.Mesh(bark,new T.MeshStandardMaterial({vertexColors:true,roughness:1})))
   const spread=createIgnition(trunk,sites,{reach:.15})
   function animate(t){
     for(let i=0;i<origins.length;i++){
@@ -350,11 +383,11 @@ export function oak({scene,mesh,rand}){
       const point=spread.points[site],age=point.initialFuel-point.fuel
       const fall=Math.max(0,age-drop),char=Math.min(1,age*.48)
       dummy.position.copy(pos)
-      dummy.position.x+=fall*.018+.048*Math.min(fall,1)*Math.sin(phase+fall*4)
-      dummy.position.y=Math.max(.006,pos.y-.25*fall*fall)
+      dummy.position.x+=fall*.029+.086*Math.min(fall,1)*Math.sin(phase+fall*4)
+      dummy.position.y=Math.max(.006,pos.y+(.22+.19*Math.sin(phase))*fall-.29*fall*fall)
       dummy.position.z+=.02*Math.min(1,fall)*Math.cos(phase+fall*6)
       dummy.rotation.set(phase+fall*4,phase*7+Math.sin(phase+t*2)*.13,phase*13+fall*3)
-      dummy.scale.setScalar(size*(1-.38*char)*Math.max(0,1-Math.max(0,fall-1.6)))
+      dummy.scale.setScalar(size*(1-.38*char)*Math.max(.0001,1-Math.max(0,fall-1.6)))
       dummy.updateMatrix()
       leaves.setMatrixAt(i,dummy.matrix)
       leaves.setColorAt(i,color.setHSL(.22-.16*char,.44,(.05+.021*Math.sin(phase))*(1-.93*char)))

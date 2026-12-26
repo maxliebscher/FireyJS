@@ -87,7 +87,7 @@ export async function launch(){
   const local=shape=>({...shape,center:[shape.center[0],shape.center[1],shape.center[2]-origin.z]})
   const fire=createFluidFire(r,{quality,origin,sources:sources.map(local),
     obstacles:obstacles.map(o=>o.isMesh?o:local(o)),spread,
-    cooling:tree?.122:id==='house'?.069:.056,wind:new T.Vector3(.028,0,0),gusts:.235})
+    cooling:tree?.087:id==='house'?.042:.061,wind:new T.Vector3(.028,0,0),gusts:.235})
   batchTrim(scene,ground)
   const view=createFluidView(r,fire,{origin})
   scene.add(fire.light)

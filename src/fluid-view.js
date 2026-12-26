@@ -59,9 +59,9 @@ uniform float edge,temperatureScale,blend,ds;
 uniform int limit;
 out vec4 result;
 vec3 flame(float t){
-  float k=950.+1390.*t;
-  vec3 body=vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k));
-  return body*t*t*2.36+vec3(.16,.18,.082)*smoothstep(.93,1.,t);
+  float k=810.+2260.*t*t;
+  vec3 body=vec3(1.,2.05*exp(-4025./k),2.5*exp(-9838./k));
+  return body*t*t*2.15+vec3(.16,.18,.082)*smoothstep(.93,1.,t);
 }
 vec3 curl(vec3 coord){return textureLod(curlMap,coord*1.14,0.).xyz*2.-1.;}
 void main(){
@@ -72,7 +72,7 @@ void main(){
   vec3 lo=min(a,b),hi=max(a,b);
   float nearT=max(0.,max(lo.x,max(lo.y,lo.z)));
   float farT=min(length(end),min(hi.x,min(hi.y,hi.z)));
-  float t=nearT+ds*(.41+.18*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))));
+  float t=nearT+ds*(.47+.06*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))));
   vec3 rgb=vec3(0);
   float trans=1.;
   for(int i=0;i<limit;i++,t+=ds){
@@ -88,19 +88,19 @@ void main(){
       float body=smoothstep(.024,.3,g.x+g.z);
       q+=detail*(.032*N*body);
       g=mix(g,field(gas,q).xyz,.69*body);
-      g.x*=1.+detail.y*.16*body;
+      g.x*=1.+detail.y*.27*body;
     #endif
     vec3 border=min(p,grid/N-p);
     float fade=smoothstep(0.,.09,min(border.x,border.z))*smoothstep(0.,.24,H/N-p.y)*smoothstep(0.,ds*1.5,farT-t);
     float heat=g.x*temperatureScale;
-    float hot=smoothstep(.47,1.18,heat);
+    float hot=clamp((heat-.31)*.92,0.,1.);
     float sheetHeat=1.-smoothstep(.035,.21,abs(heat-.94));
     float soot=g.z*(1.-hot)*(.8+.6*g.z);
     vec3 l=field(illumination,q).xyz;
-    vec3 scatter=vec3(.022,.023,.029)*l.y+vec3(.088,.012,.002)*l.x*(.52+.48*l.z);
-    float density=soot*30.+hot*12.;
+    vec3 scatter=vec3(.022,.023,.029)*l.y+vec3(.095,.011,.002)*l.x*(.52+.48*l.z);
+    float density=soot*17.+hot*7.;
     float opacity=1.-exp(-density*ds*fade);
-    rgb+=trans*opacity*(flame(hot)*hot*(12.+7.*sheetHeat)+scatter*soot*30.)/max(.001,density);
+    rgb+=trans*opacity*(flame(hot)*hot*(7.+6.*sheetHeat)+scatter*soot*17.)/max(.001,density);
     trans*=1.-opacity;
   }
   // Compress only the hot radiance. Keep channel ratios through the

@@ -124,7 +124,7 @@ void main(){
     float bits=round(s.b*255.);
     vec2 jet=vec2(mod(bits,16.),floor(bits/16.));
     jet=mix(jet,jet-16.,greaterThan(jet,vec2(7.)));
-    u.xz+=N*.003*jet*max(.18,wave);
+    u.xz+=N*.00165*jet*max(.18,wave);
   }
   g.y=min(1.,g.y+.255*feed);
   float burn=min(g.y,.038*smoothstep(.15,.55,g.x+feed));
@@ -160,6 +160,7 @@ const project=`
 
 export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind=new Vector3(),gusts=0,sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
   if(!renderer.isWebGLRenderer||!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Fluid fire requires WebGL 2 and floating point targets')
+  if(!Number.isFinite(gusts)||gusts<0)throw RangeError('Invalid gust amplitude')
   if(!Object.hasOwn(fluidLevels,quality)||!(edge>0)||!Number.isFinite(cooling)||cooling<0||cooling>1)throw RangeError('Invalid fluid domain')
   const [n,iterations,samples,h,cols]=fluidLevels[quality]
   const size=n*cols, rows=h*n/cols
