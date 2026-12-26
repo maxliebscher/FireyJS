@@ -5,7 +5,7 @@ import * as T from 'three'
 import {asphalt,flakes,lightRig} from './fluid-light.js'
 import {createFluidFire,dt,fluidLevels} from '../src/fluid.js'
 import {createFluidView} from '../src/fluid-view.js'
-import {coupe,cottage,grove,oak} from './fluid-hosts.js'
+import {coupe,cottage,grove,oak,batchTrim} from './fluid-hosts.js'
 
 const params=new URLSearchParams(location.search)
 const id=['vehicle','house','tree'].includes(params.get('fluid'))?params.get('fluid'):'vehicle'
@@ -59,6 +59,15 @@ function box(x,y,z,w,h,d,color,solid=false){
 function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
 const ground=box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x28251c)
 ground.material.roughness=vehicle?.32:.93
+if(!vehicle){
+  ground.material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 soil;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsoil=(modelMatrix*vec4(position,1.)).xyz;')
+    shader.fragmentShader='varying vec3 soil;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float grit=fract(sin(dot(floor(soil.xz*410.),vec2(67.3,25.1)))*4178.);
+      outgoingLight*=.66+.48*grit+.18*sin(soil.x*27.+sin(soil.z*18.));
+      #include <opaque_fragment>`)
+  }
+}
 const kit={scene,mesh,box,obstacles,ignite,rand}
 grove(kit)
 const sky=mesh(new T.SphereGeometry(12,32,16),0,0,0,0)
@@ -72,11 +81,12 @@ if(vehicle)coupe(kit)
 else if(tree)({spread,animate}=oak(kit))
 else cottage(kit)
 const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
+batchTrim(scene,ground)
 const view=createFluidView(r,fire)
 scene.add(fire.light)
 fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
-camera.position.set(vehicle?1.22:-.25,vehicle?.415:.45,vehicle?1.83:2.08)
-camera.lookAt(.5,vehicle?.278:.395,.5)
+camera.position.set(vehicle?1.32:-.24,vehicle?.397:.445,vehicle?1.75:tree?1.91:1.98)
+camera.lookAt(.5,vehicle?.267:tree?.365:.378,.5)
 function resize(){
   const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
   r.setSize(w,h)
@@ -97,11 +107,13 @@ function draw(steps){
   emit(time)
   reflect?.()
   r.shadowMap.autoUpdate=!vehicle
-  view.render(scene,camera)
+  view.render(scene,camera,vehicle)
   r.shadowMap.autoUpdate=true
 }
 const start=performance.now()
-await Promise.all([fire.compile(),view.compile(),r.compileAsync(scene,camera)])
+status.textContent='Preparing '+id+' · '+quality+'…'
+await paint()
+await Promise.all([fire.compile(),view.compile(scene,camera,vehicle)])
 draw(0)
 const timings=finishTimings?await finishTimings():[]
 if(!finishTimings)status.remove()
@@ -123,7 +135,7 @@ if(params.has('bench')){
   sync()
   nav.append(label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+((performance.now()-t)/20).toFixed(2)+' ms/frame')
 }else if(!params.has('manual')){
-  let last=0,paused=false
+  let last=performance.now(),paused=false
   const pause=document.createElement('button'),restart=document.createElement('button')
   pause.textContent='Pause'
   restart.textContent='Restart'
@@ -137,7 +149,7 @@ if(params.has('bench')){
   restart.onclick=()=>{time=0;fire.reset();draw(0)}
 
   r.setAnimationLoop(t=>{
-    if(!paused)draw(Math.min(.067,(t-last)/1000)/dt)
+    if(!paused)draw(Math.min(.067,Math.max(0,(t-last)/1000))/dt)
     last=t
   })
 }

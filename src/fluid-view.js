@@ -60,7 +60,8 @@ uniform int limit;
 out vec4 result;
 vec3 flame(float t){
   float k=1020.+1410.*t;
-  return vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k))*t*t*2.65;
+  vec3 body=vec3(1.,2.31*exp(-4025./k),6.29*exp(-9838./k));
+  return body*t*t*2.9+vec3(.2,.26,.4)*smoothstep(.955,1.,t);
 }
 vec3 curl(vec3 coord){return textureLod(curlMap,coord*1.8,0.).xyz*2.-1.;}
 void main(){
@@ -90,13 +91,15 @@ void main(){
     #endif
     vec3 border=min(p,grid/N-p);
     float fade=smoothstep(0.,.09,min(border.x,border.z))*smoothstep(0.,.24,H/N-p.y)*smoothstep(0.,ds*1.5,farT-t);
-    float hot=smoothstep(.485,1.14,g.x*temperatureScale);
-    float soot=g.z*(1.-hot);
+    float heat=g.x*temperatureScale;
+    float hot=smoothstep(.47,1.18,heat);
+    float sheetHeat=1.-smoothstep(.035,.21,abs(heat-.94));
+    float soot=g.z*(1.-hot)*(.8+.6*g.z);
     vec3 l=field(illumination,q).xyz;
     vec3 scatter=vec3(.025,.028,.039)*l.y+vec3(.092,.009,.001)*l.x;
     float density=soot*30.+hot*12.;
     float opacity=1.-exp(-density*ds*fade);
-    rgb+=trans*opacity*(flame(hot)*hot*12.+scatter*soot*30.)/max(.001,density);
+    rgb+=trans*opacity*(flame(hot)*hot*(12.+7.*sheetHeat)+scatter*soot*30.)/max(.001,density);
     trans*=1.-opacity;
   }
   result=vec4(rgb,trans);
@@ -145,19 +148,25 @@ void main(){
 }`
 
 export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
-  const sceneMap=new WebGLRenderTarget(1,1,{type:HalfFloatType,depthTexture:new DepthTexture(1,1)})
   const target=(w=1,h=1)=>new WebGLRenderTarget(w,h,{type:HalfFloatType,depthBuffer:false})
   const stride=fire.n<48?2:4
-  const medium=target(),light=target(fire.size/stride,fire.rows/stride),blurX=target(),blurY=target()
+  function surfaces(){
+    const sceneMap=new WebGLRenderTarget(1,1,{type:HalfFloatType,depthTexture:new DepthTexture(1,1)})
+    return {sceneMap,medium:target(),blurX:target(),blurY:target()}
+  }
+  // Alternate camera and screen may have different resolutions. Never
+  // resize the same four framebuffers twice per frame.
+  const primary=surfaces(),secondary=surfaces()
+  const light=target(fire.size/stride,fire.rows/stride)
   light.texture.generateMipmaps=true
   light.texture.minFilter=LinearMipmapLinearFilter
   const noise=eddies()
   const u={temperatureScale:{value:fire.temperatureScale??1},eye:{value:new Vector3()},origin:{value:origin},edge:{value:edge},gas:{value:null},
     coordA:{value:null},coordB:{value:null},blend:{value:0},curlMap:{value:noise},
     ds:{value:1/fire.samples},limit:{value:3*fire.samples},taps:{value:8},stride:{value:stride},illumination:{value:light.texture},
-    inputMap:{value:null},radius:{value:8},axis:{value:new Vector2()},blurSize:{value:new Vector2()},glow:{value:blurY.texture},
+    inputMap:{value:null},radius:{value:8},axis:{value:new Vector2()},blurSize:{value:new Vector2()},glow:{value:null},
     rays:{value:new Matrix4()},resolution:{value:new Vector2()},screen:{value:new Vector2()},
-    depthMap:{value:sceneMap.depthTexture},backgroundMap:{value:sceneMap.texture},medium:{value:medium.texture}}
+    depthMap:{value:null},backgroundMap:{value:null},medium:{value:null}}
   const prefix=atlas(fire.n,fire.h,fire.size/fire.n)+'\n'
   const illuminate=pass(u,prefix+lighting,'Smoke lighting')
   const volume=pass(u,prefix+(fire.coordA?'#define LIVE_FLOW\n':'')+march,'March')
@@ -166,9 +175,23 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
   const passes=[illuminate,volume,bloom,composite]
   return {
     irradiance:light.texture,
-    compile(report=()=>{}){return Promise.all(passes.map(p=>p.compile(renderer,report)))},
-    render(scene,camera){
+    async compile(scene,camera,mirror=false){
       const prev=renderer.getRenderTarget()
+      const {medium,sceneMap,blurX}=primary
+      const jobs=[illuminate.compile(renderer,light),volume.compile(renderer,medium),bloom.compile(renderer,blurX)]
+      if(scene){
+        try{
+          renderer.setRenderTarget(sceneMap)
+          jobs.push(renderer.compileAsync(scene,camera))
+        }finally{renderer.setRenderTarget(prev)}
+      }
+      jobs.push(composite.compile(renderer,prev))
+      await Promise.all(jobs)
+      if(mirror)await composite.compile(renderer,medium)
+    },
+    render(scene,camera,reuseLight=false){
+      const prev=renderer.getRenderTarget()
+      const {medium,sceneMap,blurX,blurY}=reuseLight?secondary:primary
       const w=prev?.width??renderer.domElement.width,h=prev?.height??renderer.domElement.height
       sceneMap.setSize(w,h)
       medium.setSize(Math.ceil(w/2),Math.ceil(h/2))
@@ -177,12 +200,16 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
       u.blurSize.value.set(blurX.width,blurX.height)
       u.screen.value.set(w,h)
       u.resolution.value.set(medium.width,medium.height)
+      u.depthMap.value=sceneMap.depthTexture
+      u.backgroundMap.value=sceneMap.texture
+      u.medium.value=medium.texture
+      u.glow.value=blurY.texture
       u.gas.value=fire.texture
       u.coordA.value=fire.coordA
       u.coordB.value=fire.coordB
       u.blend.value=fire.blend
       try{
-        illuminate.draw(renderer,light)
+        if(!reuseLight)illuminate.draw(renderer,light)
         renderer.setRenderTarget(sceneMap)
         renderer.render(scene,camera)
         u.eye.value.setFromMatrixPosition(camera.matrixWorld)
@@ -198,7 +225,7 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
       }finally{renderer.setRenderTarget(prev)}
     },
     dispose(){
-      for(const t of [sceneMap,medium,light,blurX,blurY,noise,...passes])t.dispose()
+      for(const t of [...Object.values(primary),...Object.values(secondary),light,noise,...passes])t.dispose()
     }
   }
 }

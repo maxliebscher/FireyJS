@@ -19,6 +19,8 @@ function loft(rows,steps,point){
   return g
 }
 
+const randDust=i=>Math.abs(Math.sin(i*743.111))
+
 export function coupe({mesh,box,obstacles,ignite}){
   const paint=0x465061,trim=0x141418
   function panel(g,color){
@@ -38,7 +40,16 @@ export function coupe({mesh,box,obstacles,ignite}){
     const y=side<.77?T.MathUtils.lerp(deck,shoulder,lip**3):T.MathUtils.lerp(shoulder,base,(side-.77)/.23)
     return [x,y,.5+Math.sign(u)*width*(lip+.05*Math.sin((side-.77)*Math.PI/.23)*Math.max(0,(side-.77)/.23))]
   }
-  panel(loft(52,104,(t,u)=>shell(.11+.78*t,2*u-1)),paint)
+  const body=panel(loft(52,104,(t,u)=>shell(.11+.78*t,2*u-1)),paint)
+  const position=body.geometry.attributes.position
+  const colors=[]
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i)
+    const soot=.76*Math.exp(-((x-.59)**2/.055+(y-.163)**2/.0024))*(.62+randDust(i)*.38)
+    colors.push(1-soot,1-soot,1-soot)
+  }
+  body.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  body.material.vertexColors=true
   box(.5,.081,.5,.75,.062,.27,trim)
   obstacles.push({center:[.5,.091,.5],half:[.38,.058,.15]})
   function cabin(t,u){
@@ -58,6 +69,7 @@ export function coupe({mesh,box,obstacles,ignite}){
       box(x,(y+.14)/2,z+s*.014,.013,y-.135,.012,trim).rotation.x=-s*.32
     }
     box(.5,.057,.5+.148*s,.345,.028,.022,trim)
+    box(.5,.068,.5+.161*s,.348,.003,.003,0x848692)
     box(.566,.133,.5+.15*s,.033,.005,.008,0xa0a5a9)
     const mirror=mesh(new T.SphereGeometry(.02,12,8),paint,.382,.17,.5+.166*s)
     mirror.scale.set(1,.52,1.36)
@@ -73,7 +85,7 @@ export function coupe({mesh,box,obstacles,ignite}){
       ignite(x,.159,z,.079,.77)
     }
     box(.818,.2,.5+s*.103,.016,.095,.009,trim).rotation.z=-.23
-    box(.83,.25,.5+s*.194,.077,.043,.005,trim)
+    box(.83,.249,.5+s*.194,.074,.025,.005,trim).rotation.z=.13
     box(.5,.001,.5+s*.35,3,.001,.012,0x938e7e)
     for(const dx of [-.012,.012])
       mesh(new T.CylinderGeometry(.01,.01,.036,16),trim,.887,.061,.5+s*.094+dx).rotation.z=Math.PI/2
@@ -92,12 +104,11 @@ export function coupe({mesh,box,obstacles,ignite}){
   for(let i=-5;i<7;i++)box(.3*i,.105,-.003,.026,.21,.03,0x474440)
 }
 
-export function cottage({box,mesh,obstacles,ignite,rand}){
+export function cottage({scene,box,obstacles,ignite}){
   const wood=0x774632,ivory=0xc6b399
-  for(let j=0;j<39;j++){
-    const plank=box(.5,.006+j*.0106,.5,.56,.012,.368,j%3?wood:0x68422f)
-    plank.rotation.x=-.009
-    box(.5,.001+j*.0106,.685,.56,.0014,.003,0x382019)
+  for(let j=0;j<32;j++){
+    const plank=box(.5,.006+j*.0129,.5,.56,.0125,.368,j%3?wood:0x68422f)
+    plank.rotation.x=-.002
   }
   obstacles.push({center:[.5,.205,.5],half:[.28,.205,.18]})
   for(const x of [.22,.78]){
@@ -115,7 +126,7 @@ export function cottage({box,mesh,obstacles,ignite,rand}){
     }
     part(0,0,0,.098,.133,.009,0x251812)
     const pane=part(0,0,.006,.081,.113,.005,0x3e1b09)
-    pane.material.emissive.set(0xff5110).multiplyScalar(.45+rand()*.65)
+    pane.material.emissive.set(0xff5110).multiplyScalar(.36+randDust(315*x+53*z+6*y)*.71)
     for(const s of [-1,1]){
       part(s*.046,0,.011,.008,.135,.012,ivory)
       part(0,s*.064,.012,.109,.009,.02,ivory)
@@ -125,9 +136,9 @@ export function cottage({box,mesh,obstacles,ignite,rand}){
     part(0,-.071,.018,.114,.008,.027,ivory)
     group.position.set(x,y,z)
     group.rotation.y=angle
-    meshParent.add(group)
+    scene.add(group)
   }
-  const meshParent=box(.5,.014,.774,.464,.028,.209,wood).parent
+  box(.5,.014,.774,.464,.028,.209,wood)
   for(const x of [.318,.5,.682])for(const y of [.11,.309])windowAt(x,y,.687,0)
   for(const z of [.404,.59])for(const y of [.11,.309])windowAt(.212,y,z,-Math.PI/2)
   for(const s of [-1,1]){
@@ -142,7 +153,10 @@ export function cottage({box,mesh,obstacles,ignite,rand}){
     for(let i=0;i<7;i++)box(.5+s*(.095+i*.016),.056,.83,.005,.055,.005,ivory)
     for(let j=0;j<13;j++){
       box(.5,.564-j*.0129,.5+s*(.01+j*.0184),.668,.008,.028,0x382e30).rotation.x=s*.61
-      for(let k=0;k<16;k++)box(.181+.04*k+.02*(j%2),.569-j*.0129,.5+s*(.01+j*.0184),.001,.002,.023,0x15151b).rotation.x=s*.61
+      for(let k=0;k<16;k++){
+        const tone=randDust(j*16+k)>.54?0x372e30:0x30292b
+        box(.187+.04*k+.015*(j%2),.569-j*.0129,.5+s*(.01+j*.0184),.039,.005,.024,tone).rotation.x=s*.61
+      }
     }
   }
   box(.5,.21,.771,.479,.022,.202,wood,true).rotation.x=.12
@@ -169,11 +183,11 @@ function blade(){
 }
 
 export function grove({scene,mesh,rand}){
-  const count=38
+  const count=52
   const foliage=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:1}),count*124)
   const o=new T.Object3D(),color=new T.Color()
   for(let i=0;i<count;i++){
-    const x=rand()*6-2.5,z=-rand()*1.8-.2,h=.23+rand()*.65
+    const x=rand()*7-3,z=-rand()*2.2-.15,h=.18+rand()**1.6*.94
     mesh(new T.CylinderGeometry(.009,.036,h,7),0x241d1c,x,h*.5,z)
     for(let k=0;k<4;k++){
       const dx=rand()-.5,dz=rand()-.5
@@ -192,7 +206,31 @@ export function grove({scene,mesh,rand}){
       }
     }
   }
-  scene.add(foliage)
+  // Small satellite clusters break the contour of larger boughs.
+  const tips=new T.InstancedMesh(foliage.geometry,foliage.material,foliage.count*2)
+  const matrix=new T.Matrix4(),center=new T.Vector3(),extent=new T.Vector3()
+  for(let i=0;i<tips.count;i++){
+    foliage.getMatrixAt(i>>1,matrix)
+    matrix.decompose(center,o.quaternion,extent)
+    const a=6.28*randDust(i+1)
+    o.position.set(center.x+extent.x*Math.cos(a),center.y+extent.y*randDust(i*3),center.z+extent.z*Math.sin(a))
+    o.scale.copy(extent).multiplyScalar(.16+.32*randDust(i+617))
+    o.updateMatrix()
+    tips.setMatrixAt(i,o.matrix)
+    tips.setColorAt(i,color.setHSL(.21,.32,.022+.04*randDust(i+61)))
+  }
+  scene.add(foliage,tips)
+  const brush=new T.InstancedMesh(new T.IcosahedronGeometry(1),foliage.material,1300)
+  for(let j=0;j<brush.count;j++){
+    const x=rand()*8-3.5,h=.028+rand()**2*.134
+    o.position.set(x,h*.32,-.23-1.6*rand())
+    o.scale.set(h*1.3,h,h)
+    o.rotation.set(rand(),rand(),rand())
+    o.updateMatrix()
+    brush.setMatrixAt(j,o.matrix)
+    brush.setColorAt(j,color.setHSL(.16+.16*rand(),.32,.014+.03*rand()))
+  }
+  scene.add(brush)
 }
 
 export function oak({scene,mesh,rand}){
@@ -219,7 +257,12 @@ export function oak({scene,mesh,rand}){
   for(let i=0;i<14;i++){
     const a=i*2.4,r=.235-.012*i
     const elbow=new T.Vector3(r*.41*Math.cos(a),.22+.012*i,r*.37*Math.sin(a))
-    limb(fork,elbow,.014,.009)
+    const root=fork.clone().multiplyScalar(.65+.35*randDust(i+7))
+    const knee=root.clone().lerp(elbow,.48)
+    knee.z+=.021*Math.sin(a*4)
+    knee.y+=.012
+    limb(root,knee,.014,.011)
+    limb(knee,elbow,.011,.008)
     for(let j=0;j<3;j++){
       const b=a+(j-1)*.39
       const tip=new T.Vector3(r*.76*Math.cos(b),elbow.y+.062+rand()*.054,r*.79*Math.sin(b))
@@ -228,7 +271,7 @@ export function oak({scene,mesh,rand}){
         const c=b+.63*(k-1)
         const end=tip.clone().add(new T.Vector3(.068*Math.cos(c),.012+.069*rand(),.068*Math.sin(c)))
         limb(tip,end,.004,.001)
-        sites.push({position:end.toArray(),radius:.038+.011*rand(),threshold:1.55+rand(),temperature:i===3&&j===0&&k===1?4:0,fuel:16})
+        sites.push({position:end.toArray(),radius:.039+.014*rand(),threshold:1.55+rand(),temperature:i===3&&j===0&&k===1?4:0,fuel:16})
         for(let l=0;l<40;l++){
           const pos=end.clone().lerp(tip,rand()*.5).add(trunk.position)
           pos.x+=(rand()-.5)*.084
@@ -239,7 +282,7 @@ export function oak({scene,mesh,rand}){
       }
     }
   }
-  const spread=createIgnition(trunk,sites,{reach:.145})
+  const spread=createIgnition(trunk,sites,{reach:.15})
   function animate(t){
     for(let i=0;i<origins.length;i++){
       const {pos,site,phase,size,drop}=origins[i]
@@ -260,4 +303,26 @@ export function oak({scene,mesh,rand}){
   }
   animate(0)
   return {spread,animate}
+}
+
+// Collapse static planks, rails, glazing frames and trim into colour batches
+// after mesh obstacle voxelization. Keep luminous panes and the road separate.
+export function batchTrim(scene,ground){
+  const boxes=[]
+  scene.updateMatrixWorld()
+  scene.traverse(o=>{
+    if(o!==ground&&o.geometry?.type==='BoxGeometry'&&
+       o.material.emissive.getHex()===0)boxes.push(o)
+  })
+  const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.78}),boxes.length)
+  const size=new T.Vector3(),matrix=new T.Matrix4()
+  boxes.forEach((o,i)=>{
+    const {width,height,depth}=o.geometry.parameters
+    batch.setMatrixAt(i,matrix.copy(o.matrixWorld).scale(size.set(width,height,depth)))
+    batch.setColorAt(i,o.material.color)
+    o.removeFromParent()
+    o.geometry.dispose()
+    o.material.dispose()
+  })
+  scene.add(batch)
 }

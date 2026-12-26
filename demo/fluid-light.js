@@ -66,14 +66,14 @@ export function asphalt(renderer,ground,camera,scene,view){
     shader.vertexShader='varying vec3 road;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroad=(modelMatrix*vec4(position,1.)).xyz;')
     shader.fragmentShader='varying vec3 road;uniform sampler2D reflectionMap;uniform vec2 roadScreen;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float grit=fract(sin(dot(floor(road.xz*830.),vec2(17.3,93.1)))*4781.);
-      float wet=smoothstep(.22,.96,sin(road.x*10.+sin(road.z*25.))+sin(road.z*26.+road.x*3.)+.45*grit);
+      float wet=smoothstep(.04,.76,sin(road.x*10.+sin(road.z*25.))+sin(road.z*26.+road.x*3.)+.45*grit);
       vec2 uv=gl_FragCoord.xy/roadScreen;
       uv.y=1.-uv.y;
       uv+=vec2(.003,.01)*(grit-.5)*(1.3-wet);
       float lod=mix(3.2,.65,wet);
       vec3 mirror=textureLod(reflectionMap,uv,lod).rgb;
       float grazing=pow(1.-max(0.,dot(normalize(cameraPosition-road),vec3(0,1,0))),3.);
-      outgoingLight=outgoingLight*(.88+.22*grit)+mirror*(.075+wet*.79)*(.3+grazing);
+      outgoingLight=outgoingLight*(.88+.22*grit)+mirror*(.085+wet*.87)*(.43+grazing);
       #include <opaque_fragment>`)
   }
   return ()=>{

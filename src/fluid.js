@@ -14,10 +14,12 @@ export function pass(uniforms,fragmentShader,name){
   mesh.frustumCulled=false
   const camera=new OrthographicCamera()
   return {
-    async compile(r,report){
-      const start=performance.now()
-      await r.compileAsync(mesh,camera)
-      report(mesh.material.name,performance.now()-start)
+    compile(r,target){
+      const prev=r.getRenderTarget()
+      try{
+        r.setRenderTarget(target)
+        return r.compileAsync(mesh,camera)
+      }finally{r.setRenderTarget(prev)}
     },
     draw(r,target){r.setRenderTarget(target);r.render(mesh,camera)},
     dispose(){mesh.material.dispose();mesh.geometry.dispose()}
@@ -114,7 +116,8 @@ void main(){
   float burn=min(g.y,.038*smoothstep(.15,.55,g.x+feed));
   g.y-=burn;
   g.x=min(1.25,max(0.,g.x*.951-.006)+burn*1.39+.32*feed+.05*s.g);
-  g.z=min(1.,g.z*.991+burn*.68+.15*s.g);
+  // Do not replicate soot into the domain through the floor.
+  g.z=min(1.,g.z*.991*smoothstep(-.5,N*.12,p.y)+burn*.68+.15*s.g);
   u+=N*(vec3(.003*feed*sin(phase+time*9.),.0038*g.x,.003*feed*cos(phase-time*7.)+.009*s.g)+wind/900.);
   u*=.945;
   result=vec4(u*min(1.,.046*N/(length(u)+.001)),0);
@@ -140,7 +143,8 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
   const size=n*cols, rows=h*n/cols
   const data=new Uint8Array(size*rows*4)
   const source=new DataTexture(data,size,rows)
-  function stamp({center:[x,y,z],half,radius,power=1,smoke=0},block){
+  function stamp({center,half,radius,power=1,smoke=0},block){
+    const x=center[0],y=center[1],z=center[2]
     const a=half?.[0]??radius,b=half?.[1]??radius,c=half?.[2]??radius
     for(let k=Math.max(0,Math.floor((z-c)*n));k<Math.min(n,(z+c)*n);k++)
     for(let j=Math.max(0,Math.floor((y-b)*n));j<Math.min(h,(y+b)*n);j++)
@@ -302,7 +306,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
     try{while(frame<Math.floor(elapsed/dt+1e-8))step()}finally{renderer.setRenderTarget(prev)}
   }
   return {n,h,size,rows,samples,light,update,reset,
-    compile(report=()=>{}){return Promise.all(passes.map(p=>p.compile(renderer,report)))},
+    compile(){return Promise.all(passes.map(p=>p.compile(renderer,aux)))},
     get blend(){return 1-Math.abs((Math.max(frame-1,0)%24)/12-1)},
     get coordA(){return banks[frame&1].textures[2]},
     get coordB(){return banks[frame&1].textures[3]},
