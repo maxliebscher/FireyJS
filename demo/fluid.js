@@ -1,4 +1,5 @@
 import './lab.css'
+import {monitorPrograms} from './fluid-compile.js'
 import './fluid.css'
 import * as T from 'three'
 import {asphalt,flakes,lightRig} from './fluid-light.js'
@@ -15,7 +16,7 @@ document.body.append(r.domElement)
 const nav=document.querySelector('nav')
 for(const key of ['vehicle','house','tree','low','medium','high','lab']){
   const level=key in fluidLevels
-  nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('bench')?'&bench':''))+'">'+key+'</a>'
+  nav.innerHTML+='<a aria-current="'+(key===quality||key===id)+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality)+(params.has('compile')?'&compile':'')+(params.has('bench')?'&bench':''))+'">'+key+'</a>'
 }
 const status=document.createElement('pre')
 status.style.cssText='position:fixed;top:8px;left:8px;background:#100b09db;padding:10px;max-height:70vh;overflow:auto'
@@ -26,14 +27,22 @@ status.textContent=parallel?'Compiling in parallel…':'Preparing fire…'
 const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 await paint()
 await paint()
+const finishTimings=params.has('compile')?monitorPrograms(r,parallel):null
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
 const vehicle=id==='vehicle',tree=id==='tree'
 scene.background=new T.Color(vehicle?0x142034:0x584961)
 scene.fog=new T.FogExp2(scene.background,.32)
-scene.add(new T.HemisphereLight(0xffe6dc,0x443353,1.3))
-const moon=new T.DirectionalLight(0xaccaff,1.4)
+scene.add(new T.HemisphereLight(0xffe6dc,0x443353,.86))
+const moon=new T.DirectionalLight(0xaccaff,.91)
 moon.position.set(-2,3,-2)
 scene.add(moon)
+// A broken, distant ridge hides the far edge of the road.
+const ridge=new T.PlaneGeometry(24,1,160,1)
+const ridgePos=ridge.attributes.position
+for(let i=0;i<161;i++)ridgePos.setY(i,.45+.25*Math.sin(i*.25)+.114*Math.cos(i*.83)+.044*Math.sin(i*17))
+const ridgeMesh=new T.Mesh(ridge,new T.MeshBasicMaterial({color:vehicle?0x131c2c:0x49394c,fog:false}))
+ridgeMesh.position.z=-4
+scene.add(ridgeMesh)
 let state=47
 const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
 const sources=[],obstacles=[]
@@ -66,8 +75,8 @@ const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector
 const view=createFluidView(r,fire)
 scene.add(fire.light)
 fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
-camera.position.set(vehicle?1.22:-.25,vehicle?.334:.45,vehicle?1.83:2.08)
-camera.lookAt(.5,vehicle?.298:.395,.5)
+camera.position.set(vehicle?1.22:-.25,vehicle?.415:.45,vehicle?1.83:2.08)
+camera.lookAt(.5,vehicle?.278:.395,.5)
 function resize(){
   const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
   r.setSize(w,h)
@@ -91,16 +100,16 @@ function draw(steps){
   view.render(scene,camera)
   r.shadowMap.autoUpdate=true
 }
-const timings=[]
-function report(name,ms){
-  timings.push({name,ms})
-  if(params.has('compile'))status.textContent+='\n'+name+' '+ms.toFixed(1)+' ms'
-}
 const start=performance.now()
-await Promise.all([fire.compile(report),view.compile(report),r.compileAsync(scene,camera).then(()=>report('Scene',performance.now()-start))])
+await Promise.all([fire.compile(),view.compile(),r.compileAsync(scene,camera)])
 draw(0)
-if(!params.has('compile'))status.remove()
-else status.textContent+='\nFirst draw submitted in '+(performance.now()-start).toFixed(1)+' ms'
+const timings=finishTimings?await finishTimings():[]
+if(!finishTimings)status.remove()
+else{
+  status.textContent=parallel?'KHR parallel compilation':'Synchronous link checks'
+  for(const entry of timings)status.textContent+='\n'+entry.name+' '+(entry.linked?entry.ms.toFixed(1)+' ms':'failed')
+  status.textContent+='\nFirst draw submitted in '+(performance.now()-start).toFixed(1)+' ms'
+}
 window.fluid={draw,fire,r,scene,camera,timings}
 document.body.dataset.ready='true'
 if(params.has('bench')){

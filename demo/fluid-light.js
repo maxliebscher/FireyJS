@@ -48,9 +48,9 @@ export function lightRig(renderer,scene,fire,view,id,ground){
     const power=fire.light.intensity
     for(let i=0;i<3;i++){
       const a=time*4.6+i*2.7
-      samples[i].position.set((house?.62:.5)+(i-1)*.11+.029*Math.sin(a),
-        (house?.49:tree?.44:.36)+.047*Math.cos(a*1.35),(house?.859:.52)+.088*Math.sin(a*.51))
-      samples[i].intensity=power*(tree?1.32:.81)*(1+.12*Math.sin(a))
+      samples[i].position.set((house?.62:.5)+(i-1)*.14+.029*Math.sin(a),
+        (house?.49:tree?.44:.36)+.047*Math.cos(a*1.35),(house?.859:.56)+.138*Math.sin(a*.51))
+      samples[i].intensity=power*(tree?3.5:3.1)*(1+.12*Math.sin(a))
     }
   }
 }
@@ -69,11 +69,11 @@ export function asphalt(renderer,ground,camera,scene,view){
       float wet=smoothstep(.22,.96,sin(road.x*10.+sin(road.z*25.))+sin(road.z*26.+road.x*3.)+.45*grit);
       vec2 uv=gl_FragCoord.xy/roadScreen;
       uv.y=1.-uv.y;
-      uv+=vec2(.005,.019)*(grit-.5)*(1.3-wet);
+      uv+=vec2(.003,.01)*(grit-.5)*(1.3-wet);
       float lod=mix(3.2,.65,wet);
       vec3 mirror=textureLod(reflectionMap,uv,lod).rgb;
       float grazing=pow(1.-max(0.,dot(normalize(cameraPosition-road),vec3(0,1,0))),3.);
-      outgoingLight=outgoingLight*(.72+.48*grit)+mirror*(.105+wet*.59)*(.3+grazing);
+      outgoingLight=outgoingLight*(.88+.22*grit)+mirror*(.075+wet*.79)*(.3+grazing);
       #include <opaque_fragment>`)
   }
   return ()=>{

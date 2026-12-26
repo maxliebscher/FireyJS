@@ -1,4 +1,4 @@
-import { WebGLRenderTarget, HalfFloatType, RedFormat, LinearFilter, DataTexture, Mesh, PlaneGeometry, OrthographicCamera, ShaderMaterial, GLSL3, Vector3, PointLight } from 'three'
+import { WebGLRenderTarget, HalfFloatType, RedFormat, RGFormat, LinearFilter, DataTexture, Mesh, PlaneGeometry, OrthographicCamera, ShaderMaterial, GLSL3, Vector3, PointLight } from 'three'
 
 import { voxelize } from './voxelize.js'
 
@@ -183,13 +183,16 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
   weigh()
   const base=spread?data.slice():null
   source.needsUpdate=true
-  function target(count=1,options={}){
-    return new WebGLRenderTarget(size,rows,{...options,count,type:HalfFloatType,depthBuffer:false,minFilter:LinearFilter,magFilter:LinearFilter})
+  function target(count=1,options={},scale=1){
+    return new WebGLRenderTarget(size/scale,rows/(scale*scale),{...options,count,type:HalfFloatType,depthBuffer:false,minFilter:LinearFilter,magFilter:LinearFilter})
   }
   const scalar={format:RedFormat}
   const banks=[target(4),target(4)],velocity=target(),aux=target(),press=[target(1,scalar),target(1,scalar)]
+  // Half as many cells on each axis. Keep the same tile count across.
+  const coarse=[target(1,scalar,2),target(1,scalar,2)]
+  const rhs=target(1,{format:RGFormat},2)
   const forward=target(2)
-  const targets=[...banks,forward,velocity,aux,...press]
+  const targets=[...banks,forward,velocity,aux,...press,...coarse,rhs]
   const refresh=new Float32Array(2)
   const uniforms={drift:{value:forward.texture},forwardGas:{value:forward.textures[1]},
     refresh:{value:refresh},coordA:{value:null},coordB:{value:null},speed:{value:velocity.texture},gas:{value:null},source:{value:source},aux:{value:aux.texture},
@@ -198,7 +201,37 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
   const make=(body,name)=>pass(uniforms,shader+'void main(){'+body+'}',name)
   const diff=make(differences,'Curl / divergence'),move=pass(uniforms,shader+transport,'React and correct')
   const advect=pass(uniforms,shader+predict,'Predict'),solve=make(jacobi,'Pressure'),correct=make(project,'Projection')
-  const passes=[diff,advect,move,solve,correct]
+  const small=atlas(n/2,h/2,cols)
+    .replace(/\b(N|H|W|grid|sheet|uv|cell|field|X|Y|Z)\b/g,'coarse_$1')
+  const restrict=pass(uniforms,shader+small+`
+    void main(){
+      vec3 p=2.*coarse_cell()+.5;
+      float div=field(aux,p-Z*.5).w+field(aux,p+Z*.5).w;
+      result=vec4(2.*div,float(solid(floor(p))),0.,0.);
+    }`,'Restrict divergence')
+  const relax=pass({pressure:uniforms.pressure,rhs:{value:rhs.texture}},small+`
+    uniform sampler2D pressure,rhs;
+    out vec4 result;
+    vec2 sampleCell(sampler2D t,vec3 p){
+      vec2 xy=coarse_uv(clamp(p,vec3(0),coarse_grid-1.))*coarse_sheet;
+      return texelFetch(t,ivec2(xy),0).rg;
+    }
+    float neighbour(vec3 p,vec3 d){
+      return sampleCell(pressure,sampleCell(rhs,p+d).y>.5?p:p+d).x;
+    }
+    void main(){
+      vec3 p=coarse_cell();
+      vec2 b=sampleCell(rhs,p);
+      result=vec4(b.y>.5?0.:(neighbour(p,coarse_X)+neighbour(p,-coarse_X)
+        +neighbour(p,coarse_Y)+neighbour(p,-coarse_Y)+neighbour(p,coarse_Z)
+        +neighbour(p,-coarse_Z)-b.x)/6.);
+    }`,'Coarse pressure')
+  const prolong=pass(uniforms,shader+small+`
+    void main(){
+      vec3 p=cell();
+      result=vec4(solid(p)?0.:coarse_field(pressure,p*.5-.25).x);
+    }`,'Prolong pressure')
+  const passes=[diff,advect,move,restrict,relax,prolong,solve,correct]
   let frame=0,elapsed=0,disposed=false
   const light=new PointLight(0xff852e,0)
   const zero=new Float32Array(4)
@@ -226,9 +259,9 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
       }
       if(changed){
         data.set(base)
-      for(let i=0;i<spread.points.length;i++)if(spread.points[i].power)stamp(spread.points[i],false)
-      weigh()
-      source.needsUpdate=true
+        for(let i=0;i<spread.points.length;i++)if(spread.points[i].power)stamp(spread.points[i],false)
+        weigh()
+        source.needsUpdate=true
       }
     }
     uniforms.time.value=frame*dt
@@ -244,7 +277,14 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
     move.draw(renderer,next)
     uniforms.speed.value=next.texture
     diff.draw(renderer,aux)
+    restrict.draw(renderer,rhs)
     for(let i=0;i<iterations;i++){
+      uniforms.pressure.value=coarse[i&1].texture
+      relax.draw(renderer,coarse[1-(i&1)])
+    }
+    uniforms.pressure.value=coarse[0].texture
+    prolong.draw(renderer,press[0])
+    for(let i=0;i<2;i++){
       uniforms.pressure.value=press[i&1].texture
       solve.draw(renderer,press[1-(i&1)])
     }

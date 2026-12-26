@@ -84,16 +84,16 @@ void main(){
       vec3 a=curl(field(coordA,q).xyz);
       vec3 b=curl(field(coordB,q).xyz);
       vec3 detail=mix(b,a,blend);
-      q+=detail*(.036*N);
+      q+=detail*(.043*N);
       g=field(gas,q).xyz;
-      g.x*=1.+detail.y*.32;
+      g.x*=1.+detail.y*.45;
     #endif
     vec3 border=min(p,grid/N-p);
     float fade=smoothstep(0.,.09,min(border.x,border.z))*smoothstep(0.,.24,H/N-p.y)*smoothstep(0.,ds*1.5,farT-t);
-    float hot=smoothstep(.43,1.15,g.x*temperatureScale);
+    float hot=smoothstep(.485,1.14,g.x*temperatureScale);
     float soot=g.z*(1.-hot);
     vec3 l=field(illumination,q).xyz;
-    vec3 scatter=vec3(.025,.028,.039)*l.y+vec3(.132,.013,.001)*l.x;
+    vec3 scatter=vec3(.025,.028,.039)*l.y+vec3(.092,.009,.001)*l.x;
     float density=soot*30.+hot*12.;
     float opacity=1.-exp(-density*ds*fade);
     rgb+=trans*opacity*(flame(hot)*hot*12.+scatter*soot*30.)/max(.001,density);

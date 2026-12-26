@@ -22,7 +22,7 @@
   <div id="boot" role="status"><strong>FireyJS</strong></div>
   <div id="error" role="alert" hidden></div>
   <noscript>FireyJS requires JavaScript.</noscript>
-  <script type="module">if(new URLSearchParams(location.search).has("fluid")) import("./demo/fluid.js")
+  <script type="module">if(["fluid","compile"].some(key=>new URLSearchParams(location.search).has(key))) import("./demo/fluid.js")
     else import("./demo/main.js")</script>
 </body>
 </html>
