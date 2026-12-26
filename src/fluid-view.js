@@ -21,7 +21,7 @@ void main(){
   vec3 lo=min(a,b),hi=max(a,b);
   float nearT=max(0.,max(lo.x,max(lo.y,lo.z)));
   float farT=min(length(end),min(hi.x,min(hi.y,hi.z)));
-  float ds=1./STEPS;
+  float ds=1./float(STEPS);
   float t=nearT+ds*(.25+.5*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))));
   vec3 rgb=vec3(0);
   float trans=1.;

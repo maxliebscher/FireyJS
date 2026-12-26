@@ -35,7 +35,7 @@ const common=`
 uniform sampler2D speed,gas,source,aux,pressure;
 uniform float time,seed;
 uniform vec3 wind;
-out highp vec4 result;
+layout(location=0) out highp vec4 result;
 vec4 at(sampler2D t,vec3 p){return texture(t,uv(clamp(p,0.,N-1.)));}
 bool solid(vec3 p){return at(source,p).a>.5;}
 vec3 v(vec3 p){return at(speed,p).xyz;}

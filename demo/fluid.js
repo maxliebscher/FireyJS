@@ -1,0 +1,130 @@
+import * as T from 'three'
+import {createFluidFire,dt,fluidLevels} from '../src/fluid.js'
+import {createFluidView} from '../src/fluid-view.js'
+import {createIgnition} from '../src/ignition.js'
+
+const params=new URLSearchParams(location.search)
+const id=params.get('fluid'),quality=params.get('quality')||'low'
+const r=new T.WebGLRenderer({preserveDrawingBuffer:true})
+document.body.innerHTML='<nav style="position:fixed;top:15px;left:18px;font:14px system-ui;background:#10131acf;padding:10px;border-radius:10px">FireyJS　/　</nav>'
+document.body.append(r.domElement)
+const nav=document.querySelector('nav')
+for(const key of ['vehicle','house','tree',...Object.keys(fluidLevels),'lab']){
+  const level=key in fluidLevels
+  nav.innerHTML+='<a style="color:'+(key===quality||key===id?'#ff9b50':'#eee')+'" href="'+(key==='lab'?'?':'?fluid='+(level?id:key)+'&quality='+(level?key:quality))+'">'+key+'</a>　'
+}
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,30)
+const vehicle=id==='vehicle',tree=id==='tree'
+scene.background=new T.Color(vehicle?0x182338:0x736582)
+scene.fog=new T.FogExp2(scene.background,.135)
+scene.add(new T.HemisphereLight(0xffe6dc,0x443353,1.3))
+const moon=new T.DirectionalLight(0xaccaff,1.4)
+moon.position.set(-2,3,-2)
+scene.add(moon)
+let state=47
+const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+const sources=[],obstacles=[]
+function mesh(geometry,color,x,y,z,roughness=.78){
+  const item=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness}))
+  item.position.set(x,y,z)
+  scene.add(item)
+  return item
+}
+function box(x,y,z,w,h,d,color,solid=false){
+  if(solid)obstacles.push({center:[x,y,z],half:[w/2,h/2,d/2]})
+  return mesh(new T.BoxGeometry(w,h,d),color,x,y,z)
+}
+function ignite(x,y,z,radius,power=1,smoke=0){sources.push({center:[x,y,z],radius,power,smoke})}
+box(.5,-.025,.5,20,.05,20,vehicle?0x22262e:0x36302a).material.roughness=vehicle?.32:.93
+for(let i=0;i<50;i++){
+  const x=rand()*6-3,z=-rand()*2-.3
+  mesh(new T.ConeGeometry(.15+rand()*.28,.6+rand(),9),0x111d1b,x,.34,z)
+}
+let spread
+if(vehicle){
+  const paint=0x516174
+  box(.5,.103,.5,.72,.106,.29,paint,true)
+  box(.51,.251,.5,.305,.022,.28,paint,true)
+  for(const s of [-1,1]){
+    for(const k of [-1,1]){
+      const x=.5+.233*k,z=.5+.145*s
+      mesh(new T.CylinderGeometry(.076,.076,.064,32),0x151519,x,.077,z).rotation.x=Math.PI/2
+      mesh(new T.CylinderGeometry(.044,.044,.067,16),paint,x,.077,z).rotation.x=Math.PI/2
+      box(.51+k*.176,.199,z,.018,.137,.017,paint).rotation.z=k*.49
+      ignite(x,.128,z,.068)
+    }
+    box(.808,.19,.5+s*.1,.015,.08,.019,paint)
+    box(.5,.078,.5+s*.24,1.2,.005,.009,0x99978c)
+  }
+  box(.81,.228,.5,.09,.015,.375,paint,true)
+  ignite(.5,.211,.5,.134)
+  box(.5,.16,.03,4,.09,.025,0x787777)
+  for(let i=-5;i<6;i++)box(.3*i,.105,.03,.026,.21,.03,0x474440)
+}else if(tree){
+  const trunk=mesh(new T.CylinderGeometry(.011,.043,.48,10),0x4b3324,.5,.24,.5)
+  const samples=[{position:[.04,-.15,0],temperature:2},{position:[.035,-.05,0]}]
+  for(let i=0;i<54;i++){
+    const a=rand()*6.28,d=.235*Math.sqrt(rand()),x=d*Math.sin(a),z=d*Math.cos(a),y=.29+rand()*.28-d*.22
+    const branch=mesh(new T.CylinderGeometry(.003,.011,1,6),0x362319,x/2+.5,(y+.18)/2,z/2+.5)
+    const dir=new T.Vector3(x,y-.18,z)
+    branch.scale.y=dir.length()
+    branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
+    for(let j=0;j<12;j++)mesh(new T.IcosahedronGeometry(.034*rand()+.012),0x263823,.5+x+.07*(rand()-.5),y+.08*(rand()-.5),.5+z+.07*(rand()-.5)).scale.y=.58
+    samples.push({position:[x,y-.24,z],temperature:i===0?2:0})
+  }
+  spread=createIgnition(trunk,samples,{reach:.15})
+}else{
+  const wood=0x744832
+  for(let j=0;j<18;j++)box(.5,.012+j*.023,.5,.56,.022,.365,j%2?wood:0x80563c)
+  obstacles.push({center:[.5,.205,.5],half:[.28,.205,.18]})
+  for(const x of [.32,.5,.68])for(const y of [.105,.307]){
+    box(x,y,.69,.113,.139,.02,0x211812)
+    box(x,y,.702,.093,.119,.01,0xff8822).material.emissive.set(0xff6309)
+    box(x,y,.71,.009,.12,.01,wood)
+  }
+  for(const s of [-1,1]){
+    box(.5,.476,.5+s*.114,.66,.032,.29,0x35292a).rotation.x=s*.65
+    box(.5+s*.195,.108,.82,.018,.216,.018,wood)
+  }
+  box(.5,.217,.765,.437,.02,.2,wood,true)
+  ignite(.4,.1,.76,.116)
+  ignite(.63,.33,.74,.116)
+  ignite(.21,.37,.5,.08,.1,1)
+}
+const fire=createFluidFire(r,{quality,sources,obstacles,spread,wind:new T.Vector3(.38,0,0)})
+const view=createFluidView(r,fire)
+scene.add(fire.light)
+fire.light.position.set(.49,tree?.37:.265,vehicle?.62:.79)
+camera.position.set(vehicle?1.26:-.26,.53,1.97)
+camera.lookAt(.5,.414,.5)
+function resize(){
+  const w=+params.get('width')||innerWidth,h=+params.get('height')||innerHeight
+  r.setSize(w,h)
+  camera.aspect=w/h
+  camera.updateProjectionMatrix()
+}
+resize()
+onresize=resize
+function draw(steps){
+  fire.update(steps*dt)
+  view.render(scene,camera)
+}
+window.fluid={draw,fire,r}
+if(params.has('bench')){
+  const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
+  const label=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
+  const pixel=new Uint8Array(4)
+  function sync(){gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)}
+  draw(4);sync()
+  const t=performance.now()
+  for(let i=0;i<20;i++)draw(1)
+  sync()
+  nav.append(label+' · '+r.domElement.width+'×'+r.domElement.height+' · '+((performance.now()-t)/20).toFixed(2)+' ms/frame')
+}else if(!params.has('manual')){
+  let last=0
+  r.setAnimationLoop(t=>{
+    fire.update(Math.min(.1,(t-last)/1000))
+    last=t
+    view.render(scene,camera)
+  })
+}
