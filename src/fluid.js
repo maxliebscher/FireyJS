@@ -1,4 +1,6 @@
-import { WebGLRenderTarget, HalfFloatType, LinearFilter, DataTexture, Mesh, PlaneGeometry, OrthographicCamera, ShaderMaterial, GLSL3, Vector3, PointLight, UnsignedByteType } from 'three'
+import { WebGLRenderTarget, HalfFloatType, LinearFilter, DataTexture, Mesh, PlaneGeometry, OrthographicCamera, ShaderMaterial, GLSL3, Vector3, PointLight } from 'three'
+
+import { voxelize } from './voxelize.js'
 
 // Grid edge, Jacobi iterations, view samples.
 export const fluidLevels = { low:[24,6,48], medium:[40,10,80], high:[64,16,128] }
@@ -89,8 +91,9 @@ const project=`
   result=vec4(solid(p)?vec3(0):clamp(u,-1.8,1.8),0);
 `
 
-export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(),sources=[],obstacles=[],spread}={}){
+export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(),sources=[],obstacles=[],spread,origin=new Vector3(),edge=1}={}){
   if(!renderer.isWebGLRenderer||!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Fluid fire requires WebGL 2 and floating point targets')
+  if(!Object.hasOwn(fluidLevels,quality)||!(edge>0))throw RangeError('Invalid fluid domain')
   const [n,iterations,samples]=fluidLevels[quality]
   const cols=Math.ceil(Math.sqrt(n)), size=n*cols
   const data=new Uint8Array(size*size*4)
@@ -111,8 +114,31 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
       }
     }
   }
-  for(const s of obstacles)stamp(s,true)
+  function mark(i,j,k){data[4*(i+k%cols*n+size*(j+Math.floor(k/cols)*n))+3]=255}
+  for(const s of obstacles){
+    if(s.isMesh)voxelize(s,origin,edge,n,mark)
+    else stamp(s,true)
+  }
   for(const s of sources)stamp(s,false)
+  // Accumulate the two harmonics of the shader feed once per source edit.
+  // This drives the light without a synchronous GPU read.
+  let mass=0,sinA=0,cosA=0,sinB=0,cosB=0
+  function weigh(){
+    mass=sinA=cosA=sinB=cosB=0
+    for(let i=0;i<data.length;i+=4){
+      const w=data[i]
+      if(!w||data[i+3])continue
+      const x=i/4%size,y=Math.floor(i/4/size)
+      const z=Math.floor(x/n)+Math.floor(y/n)*cols
+      const a=x%n*1.71+y%n*.97+z*2.39+seed,b=x%n*.5
+      mass+=w
+      sinA+=w*Math.sin(a)
+      cosA+=w*Math.cos(a)
+      sinB+=w*Math.sin(b)
+      cosB+=w*Math.cos(b)
+    }
+  }
+  weigh()
   const base=spread?data.slice():null
   source.needsUpdate=true
   function target(count=1){
@@ -127,10 +153,11 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
   const diff=make(differences),move=pass(uniforms,shader+transport),solve=make(jacobi),correct=make(project)
   let frame=0,elapsed=0,disposed=false
   const light=new PointLight(0xff852e,0)
+  const zero=new Float32Array(4)
   function reset(){
+    if(disposed)throw Error('Disposed fluid fire')
     const prev=renderer.getRenderTarget()
     const gl=renderer.getContext()
-    const zero=new Float32Array(4)
     for(const t of targets){
       renderer.setRenderTarget(t)
       for(let i=0;i<t.textures.length;i++)gl.clearBufferfv(gl.COLOR,i,zero)
@@ -145,6 +172,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
       data.set(base)
       spread.step(dt)
       for(let i=0;i<spread.points.length;i++)if(spread.points[i].power)stamp(spread.points[i],false)
+      weigh()
       source.needsUpdate=true
     }
     uniforms.time.value=frame*dt
@@ -161,9 +189,10 @@ export function createFluidFire(renderer,{quality='low',seed=1,wind=new Vector3(
     }
     uniforms.pressure.value=press[0].texture
     correct.draw(renderer,velocity)
-    let sum=0
-    for(let i=0;i<data.length;i+=4)if(!data[i+3])sum+=data[i]*(.8+.2*Math.sin(i+seed+frame*.39))
-    light.intensity+=.19*(4*Math.sqrt(sum/(255*n*n*n))*(1+.09*Math.sin(frame*.31+seed))-light.intensity)
+    const t=uniforms.time.value
+    const sum=.75*mass+.25*(sinA*Math.cos(11*t)+cosA*Math.sin(11*t))
+      +.18*(sinB*Math.cos(6*t)+cosB*Math.sin(6*t))
+    light.intensity+=.19*(4*edge*edge*Math.sqrt(sum/(255*n*n*n))-light.intensity)
   }
   function update(seconds){
     if(disposed||!Number.isFinite(seconds)||seconds<0)throw Error('Invalid fluid update')

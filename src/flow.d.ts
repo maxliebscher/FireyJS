@@ -1,4 +1,4 @@
-import type { Vector3, Object3D, Texture, WebGLRenderer, PerspectiveCamera, Scene, PointLight } from 'three'
+import type { Vector3, Object3D, Mesh, Texture, WebGLRenderer, PerspectiveCamera, Scene, PointLight } from 'three'
 type XYZ = [number, number, number]
 type Shape = {center:XYZ} & ({half:XYZ} | {radius:number})
 type Source = Shape & {power?:number, smoke?:number}
@@ -32,8 +32,8 @@ interface Ignition {
   reset():void
 }
 export function createIgnition(mesh:Object3D,samples:Array<{position:XYZ,temperature?:number,threshold?:number,fuel?:number,radius?:number}>,options?:Domain & {reach?:number}):Ignition
-export function createFluidFire(renderer:WebGLRenderer,options?:{
-  quality?:Quality,seed?:number,wind?:Vector3,sources?:Source[],obstacles?:Shape[],spread?:Ignition
+export function createFluidFire(renderer:WebGLRenderer,options?:Domain & {
+  quality?:Quality,seed?:number,wind?:Vector3,sources?:Source[],obstacles?:(Shape|Mesh)[],spread?:Ignition
 }):Live
 export function createFluidView(renderer:WebGLRenderer,fire:Volume,options?:Domain):{
   render(scene:Scene,camera:PerspectiveCamera):void

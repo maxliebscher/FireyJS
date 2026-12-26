@@ -45,3 +45,14 @@ test('playback reuses storage, skips atlas padding, clamps or loops and releases
     assert.equal(releases,1)
   }
 })
+
+test('indexed mesh voxelization seals a translated thin wall and leaves adjacent cells open',async()=>{
+  const {PlaneGeometry,Vector3}=await import('three')
+  const {voxelize}=await import('../src/voxelize.js')
+  const wall=new Mesh(new PlaneGeometry(2,2))
+  wall.position.set(2,1,.55)
+  const cells=new Set()
+  voxelize(wall,new Vector3(1,0,0),2,8,(i,j,k)=>cells.add(i+8*j+64*k))
+  assert.equal(cells.size,64)
+  for(let i=0;i<64;i++)assert.ok(cells.has(128+i))
+})

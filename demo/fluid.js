@@ -154,7 +154,7 @@ function draw(steps){
   gas.value=fire.texture
   view.render(scene,camera)
 }
-window.fluid={draw,fire,r}
+window.fluid={draw,fire,r,scene,camera}
 if(params.has('bench')){
   const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
   const label=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
