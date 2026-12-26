@@ -131,9 +131,9 @@ Compare the [afterburner](https://maxliebscher.github.io/FireyJS/?scene=afterbur
 
 ## Run the lab
 
-Three additional [fluid studies](docs/rendering.md#fluid-fire) run in WebGL 2. Open the gallery’s Fluid fire link or use `?fluid=vehicle`, `?fluid=house` or `?fluid=tree`. Append `&quality=medium&bench` for a timed run. The optional `fireyjs/flow` entry includes TypeScript declarations.
+Three additional [fluid studies](docs/rendering.md#fluid-fire) run in WebGL 2. Open the gallery’s Fluid fire link or use `?fluid=vehicle`, `?fluid=house` or `?fluid=tree`. Append `&quality=high&compile` to inspect startup and individual link times or `&quality=medium&bench` for a timed run. Use `quality=preview` on a software renderer. The optional `fireyjs/flow` entry includes TypeScript declarations.
 
-![Vehicle and house at steps 22, 46 and 70, then tree ignition at 1, 5 and 10 seconds on the low grid](docs/media/fluid.webp)
+![Vehicle and house at steps 24, 48 and 78, then tree ignition at 1, 5 and 10 seconds on the low grid](docs/media/fluid.webp)
 
 The [live lab](https://maxliebscher.github.io/FireyJS/) opens in English. Choose **Settings → Language** or [open it in German](https://maxliebscher.github.io/FireyJS/?lang=de). For a local checkout, use Node.js 24 and npm.
 

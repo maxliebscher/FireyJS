@@ -86,16 +86,23 @@ These are short desktop checks on one machine. Mobile checks covered viewport an
 
 ## Fluid study review
 
-The visual regression set uses 320 × 240, low quality, fixed camera and seed. Run `node tools/fluid.mjs --frames` with Playwright Chromium installed or set `CHROMIUM` to a system Chromium executable. Inspect `test-results/flow` at steps 22, 46 and 70 for vehicle and house, and 30, 150 and 300 for the tree. These sparse comparisons check silhouette and development. They cannot establish smoothness at display rate.
+Build first. Run `node tools/fluid.mjs --high` with Playwright Chromium installed or set `CHROMIUM` to a system Chromium executable. This covers the two **built** entry points as well as a development-server solver test. The distinction matters because an earlier production build dropped most of both dynamic entry modules when only their side effects were used. Both now export an explicit launcher.
 
-| Pass | Five observed problems and changes |
+Run `node tools/fluid.mjs --frames` to capture low quality at 640 × 420 in `test-results/flow`. Compare steps 24, 48 and 78 for vehicle and house and 30, 150 and 300 for the tree. Low can take several minutes per sequence on a software renderer. The tuning passes used 420 × 288 previews with fixed camera and seed, plus 200% crops. These sparse comparisons check silhouette and development. They cannot establish smoothness at display rate.
+
+| Pass | Observation and change |
 | --- | --- |
-| 1 | Cabin trapped heat → centre-sample solid boxes. Clipped white core → lower Wien temperature and gain. Weak soot → increase yield. Dense leaves → smaller clusters. Cropped crown → move the camera back. |
-| 2 | Flat smoke ceiling → taper top extinction. Smooth flanks → gas-dependent spatial folds. Hidden gable outlet → shift outboard. Faint trunk → enlarge the first site. Repeated cones → vary tier radii and height. |
-| 3 | Floating stripes → lower to road. Blocky car → add trim, lamps and bumper. Dry asphalt → perturb a reflected ray through the centre plane. Flat sky → elevation gradient. Weak roof fire → extend the upper source. |
-| 4 | Reflective soil → restrict reflections to asphalt. Speckle → reduce perturbation and grit contrast. Indistinct trunk contact → extend and darken wood. Flat roof → add overlapping courses. Dense plume cap → widen the upper taper. |
+| 1 | More height exposed featureless bright regions and the blocky hosts. Reduced emission and soot scatter, rebuilt the car as curved strips, added individually framed windows and replaced the solid canopy with folded leaves. |
+| 2 | The first spread graph left about half the crown cold. Increased connection radius. Added shadow samples, thermal modulation, flakes and a planar reflection to address weak contact and lighting. |
+| 3 | Road highlights were noisy and the light pool was too small. Reduced reflected jitter, raised wet reflectance, widened lamp placement and added a distant ridge behind the grove. |
+| 4 | Smoke accumulated against the lower boundary. Tapered transported soot there, lifted hot highlights, adjusted the camera and added shingle courses. Diagnostics showed duplicate offscreen variants. Warm the passes on their actual target types. |
+| 5 | The reflected view and main camera were resizing the same surfaces. Separated their framebuffers, batched trim, varied branch forks and added ground cover. |
+| 6 | Low-grid stills showed floating tyres and polygonal distant crowns. Added tyre and chassis contact attenuation, rim highlights and instanced sprays of leaves. Varied window emission with height. |
+| 7 | At ten seconds, the canopy still produced a column as long as the vehicle plume. Increased the cooling rate for this study to keep glowing leaves visible and turn the flame tips to soot sooner. |
 
-The vehicle uses a coarse body proxy. Trim and glazing do not redirect velocity. The wet road samples a single plane through the gas and can miss off-centre flames. The tree uses clustered geometry and manually placed local ignition sites at branch ends. At low resolution pockets can merge and small flames may vanish. Broad daylight, moving hosts, polished reflections, thin structures and close inspection of leaves need further work.
+The car uses broad body, roof and wing obstacles. Trim and glazing do not redirect velocity. The house has a solid wall proxy, mesh eaves and external vent sources. The roof plume follows the outside of the wall. There is no simulated interior room pressure. The reflected camera works with the demo’s horizontal road and upright fixed camera. The oak has 5,040 folded leaves in one instanced draw. Ignition consumes finite fuel at branch ends. Heat darkens and shrinks leaves before staggered release. Falling fragments use a timed trajectory and do not enter the solver. The firelight rig and the standalone point light have different costs and behaviour, described in [the API notes](rendering.md#fluid-fire).
+
+The scene models still show their procedural construction up close. Forward scatter, shadow softness, layer thickness at thin leaves and the relationship between brightness and exposure are approximations. The smoke edge and sheet breakup depend on grid spacing. The camera can lose the top of a tall column.
 
 ### Reading
 
@@ -103,7 +110,5 @@ The vehicle uses a coarse body proxy. Trim and glazing do not redirect velocity.
 - Ronald Fedkiw, Jos Stam and Henrik Wann Jensen, [Visual Simulation of Smoke](https://doi.org/10.1145/383259.383260), SIGGRAPH 2001. Buoyancy and vorticity confinement.
 - Duc Quang Nguyen, Ronald Fedkiw and Henrik Wann Jensen, [Physically Based Modeling and Animation of Fire](https://doi.org/10.1145/566570.566643), SIGGRAPH 2002. Fuel and hot gas interfaces.
 - Keenan Crane, Ignacio Llamas and Sarah Tariq, [Real-Time Simulation and Rendering of 3D Fluids](https://developer.nvidia.com/gpugems/gpugems3/part-v-physics-simulation/chapter-30-real-time-simulation-and-rendering-3d-fluids), GPU Gems 3, chapter 30. Grid operations, solids and reduced-resolution integration.
-
-After rasterizing the house roof, the first source was mostly blocked by the eave. Moving the outlet to the external face restored a rising flame while keeping the horizontal stream underneath.
 
 The barrel, wall, forest and city were inspected in the WebGL preview. The barrel already resolves individual tongues at the lip. A single cube across the wall or landscape would trade many independent fronts for very few cells per fire. Multiple local cubes would multiply solver work and complicate depth ordering. These comparisons used the original scenes and the new studies separately. No direct replacement was benchmarked, so the four scenes retain their existing renderers.
