@@ -17,6 +17,7 @@ function eddies(){
     const dx=k=>sample(x+1,y,z,k)-sample(x-1,y,z,k)
     const dy=k=>sample(x,y+1,z,k)-sample(x,y-1,z,k)
     const dz=k=>sample(x,y,z+1,k)-sample(x,y,z-1,k)
+    data[4*i+3]=255*potential[4*i+3]
     data[4*i]=128+63*(dy(2)-dz(1))
     data[4*i+1]=128+63*(dz(0)-dx(2))
     data[4*i+2]=128+63*(dx(1)-dy(0))
@@ -55,15 +56,16 @@ uniform highp sampler3D curlMap;
 uniform mat4 rays;
 uniform vec3 eye,origin;
 uniform vec2 resolution;
-uniform float edge,temperatureScale,blend,ds;
+uniform float edge,temperatureScale,blend,ds,smokeHeight,growth;
 uniform int limit;
 out vec4 result;
+// Wien radiance at 650, 550 and 450 nm, relative to red at 2570 K.
+// Fold wavelength ratios, camera sensitivity and exposure into the gain.
 vec3 flame(float t){
-  float k=810.+2260.*t*t;
-  vec3 body=vec3(1.,2.05*exp(-4025./k),2.5*exp(-9838./k));
-  return body*t*t*2.92+vec3(.16,.18,.082)*smoothstep(.93,1.,t);
+  float k=1260.+1310.*t;
+  return vec3(7.5,17.3,25.)*exp(vec3(8.61)-vec3(22135.,26160.,31973.)/k);
 }
-vec3 curl(vec3 coord){return textureLod(curlMap,coord*1.14,0.).xyz*2.-1.;}
+vec4 curl(vec3 coord){return textureLod(curlMap,coord*1.52,0.)*2.-1.;}
 void main(){
   vec2 st=gl_FragCoord.xy/resolution;
   vec4 hit=rays*vec4(st*2.-1.,textureLod(depthMap,st,0.).r*2.-1.,1.);
@@ -80,35 +82,40 @@ void main(){
     vec3 p=start+t*dir;
     vec3 q=p*N-.5;
     vec3 g=field(gas,q).xyz;
-    if(g.x+g.z<.004)continue;
+    if(g.x+g.z<.012)continue;
+    float fold=0.;
     #ifdef LIVE_FLOW
-      vec3 a=curl(field(coordA,q).xyz);
-      vec3 b=curl(field(coordB,q).xyz);
-      vec3 detail=mix(b,a,blend);
-      float body=smoothstep(.024,.3,g.x+g.z);
-      q+=detail*(.032*N*body);
-      g=mix(g,field(gas,q).xyz,.69*body);
-      g.x*=1.+detail.y*.27*body;
+      // The solver backtraces both maps with velocity. Their gradients
+      // stretch the fine field and reset in alternation before it tears.
+      vec4 a=curl(field(coordA,q).xyz);
+      vec4 b=curl(field(coordB,q).xyz);
+      vec4 detail=mix(b,a,blend);
+      float body=smoothstep(.012,.22,g.x+g.z);
+      fold=(detail.w+.55*detail.y)*body;
+      q+=detail.xyz*((.052+.046*(1.-growth))*N*body);
+      g=mix(g,field(gas,q).xyz,.82*body);
     #endif
     vec3 border=min(p,grid/N-p);
     float fade=smoothstep(0.,.09,min(border.x,border.z))*smoothstep(0.,.24,H/N-p.y)*smoothstep(0.,ds*1.5,farT-t);
     float heat=g.x*temperatureScale;
-    float hot=clamp((heat-.31)*.92,0.,1.);
-    float sheetHeat=1.-smoothstep(.035,.21,abs(heat-.94));
-    float soot=g.z*(1.-hot)*smoothstep(.015,.16,g.z)*(.8+.6*g.z);
+    // The smoke transition follows the distorted front. An optional
+    // ignition envelope exposes just the hottest folds at first.
+    float aged=smoothstep(smokeHeight-.14,smokeHeight+.19,q.y/N-.13*fold);
+    float front=heat*(1.+.32*fold)-aged*.56-(1.-growth)*(.66-.35*fold);
+    float hot=smoothstep(.53,1.26,front);
+    float burning=smoothstep(.48,.83,front);
+    float soot=g.z*(1.-burning)*smoothstep(.025,.19,g.z)*(.48+1.5*aged);
     vec3 l=field(illumination,q).xyz;
-    vec3 scatter=vec3(.022,.023,.029)*l.y+vec3(.074,.009,.002)*l.x*(.25+.75*l.z);
-    float density=soot*17.+hot*7.;
+    vec3 scatter=vec3(.014,.011,.012)*l.y+vec3(.092,.014,.002)*l.x*(.12+.88*l.z);
+    float extinction=soot*34.;
+    float fire=burning*(10.+26.*hot);
+    float density=extinction+fire;
     float opacity=1.-exp(-density*ds*fade);
-    rgb+=trans*opacity*(flame(hot)*hot*(7.+6.*sheetHeat)+scatter*soot*17.)/max(.001,density);
+    rgb+=trans*opacity*(flame(hot)*fire+scatter*extinction)/max(.001,density);
     trans*=1.-opacity;
   }
-  // Compress only the hot radiance. Keep channel ratios through the
-  // shoulder so overlapping fronts can still show golden variations.
-  float peak=max(rgb.r,max(rgb.g,rgb.b));
-  float excess=max(0.,peak-.68);
-  float shoulder=.68+.32*excess/(excess+.55);
-  rgb*=min(1.,shoulder/max(peak,.0001));
+  // Expose integrated HDR fire per channel, leaving scene exposure alone.
+  rgb=1.-exp(-rgb);
   result=vec4(rgb,trans);
 }`
 
@@ -148,13 +155,13 @@ void main(){
     total+=w;
   }
   sum/=total;
-  vec3 color=sum.rgb+sum.a*textureLod(backgroundMap,st,0.).rgb+.088*textureLod(glow,st,0.).rgb;
+  vec3 color=sum.rgb+sum.a*textureLod(backgroundMap,st,0.).rgb+.046*textureLod(glow,st,0.).rgb;
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
 
-export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
+export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1,smokeHeight=Infinity}={}){
   const target=(w=1,h=1)=>new WebGLRenderTarget(w,h,{type:HalfFloatType,depthBuffer:false})
   const stride=fire.n<48?2:4
   function surfaces(){
@@ -168,7 +175,7 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
   light.texture.generateMipmaps=true
   light.texture.minFilter=LinearMipmapLinearFilter
   const noise=eddies()
-  const u={temperatureScale:{value:fire.temperatureScale??1},eye:{value:new Vector3()},origin:{value:origin},edge:{value:edge},gas:{value:null},
+  const u={smokeHeight:{value:Math.min(smokeHeight,fire.h/fire.n+1)},growth:{value:1},temperatureScale:{value:fire.temperatureScale??1},eye:{value:new Vector3()},origin:{value:origin},edge:{value:edge},gas:{value:null},
     coordA:{value:null},coordB:{value:null},blend:{value:0},curlMap:{value:noise},
     ds:{value:1/fire.samples},limit:{value:3*fire.samples},taps:{value:8},stride:{value:stride},illumination:{value:light.texture},
     inputMap:{value:null},radius:{value:8},axis:{value:new Vector2()},blurSize:{value:new Vector2()},glow:{value:null},
@@ -182,6 +189,7 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1}={}){
   const passes=[illuminate,volume,bloom,composite]
   return {
     irradiance:light.texture,
+    set growth(v){u.growth.value=Math.min(1,Math.max(0,v))},
     async compile(scene,camera,mirror=false){
       const prev=renderer.getRenderTarget()
       const {medium,sceneMap,blurX}=primary

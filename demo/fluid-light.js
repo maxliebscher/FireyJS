@@ -25,6 +25,8 @@ export function lightRig(renderer,scene,fire,view,id,ground){
   const lit=T.ShaderChunk.lights_fragment_begin.replace(
     'getSpotLightInfo( spotLight, geometryPosition, directLight );',
     'getSpotLightInfo( spotLight, geometryPosition, directLight ); directLight.color*=thermalPower;')
+  const fireLit=lit.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',
+    'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color*=thermalPower;')
   const seen=new Set()
   scene.traverse(o=>{
     if(!o.isMesh||!o.material.isMeshStandardMaterial)return
@@ -40,8 +42,8 @@ export function lightRig(renderer,scene,fire,view,id,ground){
       shader.uniforms.heatVolume=warm
       shader.vertexShader='uniform sampler2D heatVolume;varying float thermalPower;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
-        thermalPower=clamp(sqrt(textureLod(heatVolume,vec2(.5),14.).x*16.),0.,2.);`)
-      shader.fragmentShader='varying float thermalPower;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',lit)
+        thermalPower=clamp(sqrt(textureLod(heatVolume,vec2(.5),14.).x*38.),0.,3.2);`)
+      shader.fragmentShader='varying float thermalPower;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',fireLit)
     }
   })
   return time=>{
@@ -50,7 +52,7 @@ export function lightRig(renderer,scene,fire,view,id,ground){
       const a=time*4.6+i*2.7
       samples[i].position.set((house?.62:.5)+(i-1)*.14+.029*Math.sin(a),
         (house?.49:tree?.44:.36)+.047*Math.cos(a*1.35),(house?.859:.56)+.138*Math.sin(a*.51))
-      samples[i].intensity=power*(tree?3.5:3.1)*(1+.12*Math.sin(a))
+      samples[i].intensity=power*(tree?3.6:house?3.3:6.4)*(1+.12*Math.sin(a))
     }
   }
 }
@@ -77,7 +79,7 @@ export function asphalt(renderer,ground,camera,scene,view){
       float contact=length((car-vec2(.245,.153))*vec2(13.,20.));
       float chassis=length(max(car-vec2(.277,.109),vec2(0)));
       float occlusion=(1.-.84*exp(-contact*contact))*(.25+.75*smoothstep(0.,.122,chassis));
-      outgoingLight=(outgoingLight*(.9+.2*grit)+mirror*(.23+wet*.91)*(.43+grazing))*occlusion;
+      outgoingLight=(outgoingLight*(.9+.2*grit)+mirror*(.33+wet*1.05)*(.43+grazing))*occlusion;
       #include <opaque_fragment>`)
   }
   return ()=>{

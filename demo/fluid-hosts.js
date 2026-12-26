@@ -364,7 +364,7 @@ export function oak({scene,mesh,rand}){
             pos.x+=(rand()-.5)*.084
             pos.y+=(rand()-.5)*.068
             pos.z+=(rand()-.5)*.085
-            origins.push({pos,site:sites.length-1,phase:rand()*6.28,size:.009+rand()*.016,drop:rand()*14+1})
+            origins.push({pos,site:sites.length-1,phase:rand()*6.28,size:.009+rand()*.016,drop:rand()*56+1})
           }
         }
       }
@@ -387,7 +387,7 @@ export function oak({scene,mesh,rand}){
       dummy.position.y=Math.max(.006,pos.y+(.22+.19*Math.sin(phase))*fall-.29*fall*fall)
       dummy.position.z+=.02*Math.min(1,fall)*Math.cos(phase+fall*6)
       dummy.rotation.set(phase+fall*4,phase*7+Math.sin(phase+t*2)*.13,phase*13+fall*3)
-      dummy.scale.setScalar(size*(1-.38*char)*Math.max(.0001,1-Math.max(0,fall-1.6)))
+      dummy.scale.setScalar(size*(1-.49*char)*Math.max(.0001,1-.75*Math.min(1,fall*4)-Math.max(0,fall-1.25)))
       dummy.updateMatrix()
       leaves.setMatrixAt(i,dummy.matrix)
       leaves.setColorAt(i,color.setHSL(.22-.16*char,.44,(.05+.021*Math.sin(phase))*(1-.93*char)))
