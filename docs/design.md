@@ -83,3 +83,44 @@ Chromium 151 rendered all 32 studies at 1920 × 1080 on an RTX 3080 Laptop GPU w
 First use took about 4.5 seconds on WebGPU and 2.6 seconds on WebGL 2 for texture generation, shader compilation and the first screen composite. Subsequent switches between different studies took roughly 0.3–2.5 seconds. The viewer waits for the first image before starting sound and animation. In the workshop the light stays attached at zero output between pours and welds to avoid recompiling the room at those transitions. Before the first frame, the viewer temporarily exposes the otherwise hidden casting bath, spray, vapour and flint to the compiler. An additional browser check starts the pour and lighter at time zero and counts synchronous render pipeline creation or program links through the first contact.
 
 These are short desktop checks on one machine. Mobile checks covered viewport and input layout in Chromium. Real mobile GPU performance will vary. Use the settings drawer to inspect draw counts and playback on the target device.
+
+## Fluid study review
+
+Build first. Run `node tools/fluid.mjs --high` with Playwright Chromium installed or set `CHROMIUM` to a system Chromium executable. This covers the two **built** entry points as well as a development-server solver test. The distinction matters because an earlier production build dropped most of both dynamic entry modules when only their side effects were used. Both now export an explicit launcher.
+
+Run `node tools/fluid.mjs --frames` to capture low quality at 1920 × 1080 in `test-results/flow`. Compare steps 60, 180 and 360 (2, 6 and 12 seconds) for each study. Low can take several minutes per sequence on a software renderer. The tuning passes used 420 × 288 previews with fixed camera and seed, plus 200% crops. These sparse comparisons check silhouette and development. They cannot establish smoothness at display rate.
+
+| Pass | Observation and change |
+| --- | --- |
+| 1 | More height exposed featureless bright regions and the blocky hosts. Reduced emission and soot scatter, rebuilt the car as curved strips, added individually framed windows and replaced the solid canopy with folded leaves. |
+| 2 | The first spread graph left about half the crown cold. Increased connection radius. Added shadow samples, thermal modulation, flakes and a planar reflection to address weak contact and lighting. |
+| 3 | Road highlights were noisy and the light pool was too small. Reduced reflected jitter, raised wet reflectance, widened lamp placement and added a distant ridge behind the grove. |
+| 4 | Smoke accumulated against the lower boundary. Tapered transported soot there, lifted hot highlights, adjusted the camera and added shingle courses. Diagnostics showed duplicate offscreen variants. Warm the passes on their actual target types. |
+| 5 | The reflected view and main camera were resizing the same surfaces. Separated their framebuffers, batched trim, varied branch forks and added ground cover. |
+| 6 | Low-grid stills showed floating tyres and polygonal distant crowns. Added tyre and chassis contact attenuation, rim highlights and instanced sprays of leaves. Varied window emission with height. |
+| 7 | At ten seconds, the canopy still produced a column as long as the vehicle plume. Increased the cooling rate for this study to keep glowing leaves visible and turn the flame tips to soot sooner. |
+
+The car uses broad body, roof and wing obstacles. Trim and glazing do not redirect velocity. The house has two floors, five openings in the front wall and a smoke outlet on the left gable. Source impulses drive gas through these openings. The solver projects velocity around the voxelized canopy and eaves. Vent pressure is prescribed, without a model of room pressurization. The reflected camera works with the demo’s horizontal road and upright fixed camera. The oak has 9,072 folded leaves in one instanced draw. A single point near the foot of the trunk lights the first fork and then the branch ends. With the lab seed, 2 of 131 points are active after two seconds, 17 after six seconds and all 131 after ten seconds. Heat darkens and shrinks leaves before staggered release. Falling fragments use a timed trajectory and do not enter the solver. The firelight rig and the standalone point light have different costs and behaviour, described in [the API notes](rendering.md#fluid-fire).
+
+The nine 1920 × 1080 frames in the opening and spread review were rendered with the low grid on llvmpipe. The original contact sheet reduced them to 720 × 405 each. At two seconds the tree starts on one side of the trunk. At six seconds much of the fire is hidden by the canopy. At twelve seconds the leaves break up the luminous crown and drift past the trunk. The vehicle sequence exposed a late sheet of heat across both wheels when the mask reached the bottom row. Lifting the sources preserved the wheel silhouettes through twelve seconds. At the house, the closed lower-right pane stays dark as flames turn under the porch and pass the eaves. Long strands still separate above the roof, and the gable smoke has little contrast against the trees.
+
+The [200% details](media/fluid-detail.webp) record the preceding shading review. The detail sheet has the previous shading on the left and the new shading on the right. Read down in groups of three (vehicle, house, tree). Each group shows 2, 6 and 12 seconds. Each pair uses the same camera, low grid, seed and 275 × 162 region from 1920 × 1080 renders. The tree crop follows the fire from the trunk to the crown.
+
+- At 0.4 seconds the car previously showed a bright hemispherical cap. The ignition ramp now reveals smaller flames in the cabin before the smoke becomes opaque. This is a shading change. The initial vortex still exists in the simulation. At 6 seconds the dense body hides the barrier, and the reflected flame is brighter on the road.
+- At the house the upper windows feed distinct curls against darker smoke. The red glow below the smoke separates it from the sky. Thin vertical streaks remain in some close crops.
+- The oak keeps its original ignition times. The attached leaves char and shrink. A smaller fraction break away during the burn, and each fragment shrinks again after release.
+
+The [ignition sheet](media/fluid-ignition.webp) shows steps 10, 20, 40 and 60. The [later frames](media/fluid.webp) show 2, 6 and 12 seconds. The rows are vehicle, house and tree. Run `node tools/fluid.mjs --ignition` to capture steps 1–60, 180 and 360 on the low grid at 640 × 360. The default benchmark ends at step 24 because it warms up for four steps first. At steps 20 and 24 the cabin has several separate tongues. At step 40 the wheels catch and smoke gathers over the roof. Some smoke lobes still appear round on low, particularly above the eaves.
+
+Run `node tools/fluid.mjs` to check uniform heat and soot against black and white backgrounds. On llvmpipe the dense slab returned the same RGB on both backgrounds, while the thin edge transmitted enough light to change blue from 0 to 204 on an 8-bit scale. This checks optical depth independently of wind and geometry.
+
+The scene models still show their procedural construction up close. Forward scatter, shadow softness, layer thickness at thin leaves and the relationship between brightness and exposure are approximations. The smoke edge and sheet breakup depend on grid spacing. The camera can lose the top of a tall column.
+
+### Reading
+
+- Jos Stam, [Stable Fluids](https://doi.org/10.1145/311535.311548), SIGGRAPH 1999. Backtracing and pressure projection.
+- Ronald Fedkiw, Jos Stam and Henrik Wann Jensen, [Visual Simulation of Smoke](https://doi.org/10.1145/383259.383260), SIGGRAPH 2001. Buoyancy and vorticity confinement.
+- Duc Quang Nguyen, Ronald Fedkiw and Henrik Wann Jensen, [Physically Based Modeling and Animation of Fire](https://doi.org/10.1145/566570.566643), SIGGRAPH 2002. Fuel and hot gas interfaces.
+- Keenan Crane, Ignacio Llamas and Sarah Tariq, [Real-Time Simulation and Rendering of 3D Fluids](https://developer.nvidia.com/gpugems/gpugems3/part-v-physics-simulation/chapter-30-real-time-simulation-and-rendering-3d-fluids), GPU Gems 3, chapter 30. Grid operations, solids and reduced-resolution integration.
+
+The barrel, wall, forest and city were inspected in the WebGL preview. The barrel already resolves individual tongues at the lip. A single cube across the wall or landscape would trade many independent fronts for very few cells per fire. Multiple local cubes would multiply solver work and complicate depth ordering. These comparisons used the original scenes and the new studies separately. No direct replacement was benchmarked, so the four scenes retain their existing renderers.

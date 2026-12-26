@@ -11,6 +11,7 @@
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./flow": "./src/flow.js",
     "./fire": "./src/fire.js",
     "./fixtures": "./src/fixtures.js",
     "./chimney": "./src/chimney.js",

@@ -456,4 +456,4 @@ function fail(error){
   anchor.textContent='WebGL 2'
   label.appendChild(anchor)
 }
-start().catch(fail)
+export function launch(){return start().catch(fail)}

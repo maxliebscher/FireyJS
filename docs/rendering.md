@@ -243,3 +243,137 @@ Call `prepareFireSound(context)` once before making a voice. It resolves to `tru
 | `breath`, `quench`, `catch` | Air across a wick, water on hot fuel, or the rush as fuel lights |
 
 Every sound is synthesized at runtime or rendered from the same functions for the film. There are no third-party recordings or sampled room responses.
+
+## Fluid fire
+
+Use `fireyjs/flow` for the typed entry point. The same factories are exported at the root. This option needs a Three.js WebGLRenderer with WebGL 2 and EXT_color_buffer_float. The existing WebGPU materials share a limited straight-line fragment kernel translator. It does not cover multiple render targets, pressure feedback or this depth compositor. There is no WebGPU solver or silent fallback. The other scene paths keep their original backends.
+
+```js
+import { Vector3 } from 'three'
+import { createFluidFire, createFluidView, createIgnition, bakeFluid, playFluid } from 'fireyjs/flow'
+
+const domain = { origin: new Vector3(-2, 0, -2), edge: 4 }
+const fire = createFluidFire(renderer, {
+  ...domain, seed: 47, quality: 'medium', wind: new Vector3(.3, 0, 0),
+  sources: [{ center: [.45, .15, .55], radius: .09, power: 1 }],
+  obstacles: [{ center: [.5, .31, .5], half: [.11, .03, .15] }]
+})
+scene.add(fire.light)
+fire.light.position.set(0, .9, 0)
+const view = createFluidView(renderer, fire, domain)
+await Promise.all([fire.compile(), view.compile(scene, camera)])
+
+function frame(secondsSinceLastFrame) {
+  fire.update(secondsSinceLastFrame)
+  view.render(scene, camera)
+}
+// On teardown
+// view.dispose()
+// fire.dispose()
+```
+
+The domain begins at world-space `origin` (default zero). Its width and depth are `edge` (default 1). Its height is `edge * fire.h / fire.n`, so cells remain isotropic and coordinates can exceed 1 on Y. Shape coordinates, radii, half extents and ignition reach are fractions of that edge. Use boxes or spheres. Give thin box obstacles at least one cell of thickness. Solids use cell centres. Mesh obstacles use triangle/voxel intersection at construction and cover the surface only. Pass individual static Mesh objects with triangle BufferGeometry. Skinning, instances, displacement and moving solids are unsupported. Leave open cells around emitters. Set source `power` and `smoke` from zero to one (defaults 1 and 0). Wind is a mutable acceleration bias in domain widths per second squared. The optional `cooling` fraction in [0, 1] removes heat per tick before combustion, in addition to the small baseline loss. Its default is 0.049. The tree uses 0.087 to shorten the flame above the canopy.
+
+The optional source field `jet: [x,z]` applies horizontal momentum inside the source. Components range from −1 to 1 and are quantized to seven steps either side of zero. Overlapping jets use the last specified jet. Set `gusts` on the solver to a nonnegative acceleration amplitude (default zero). The steady X bias is 0.028. The vehicle uses 0.42 gusts and the other studies use 0.235. Aloft, the soot receives extra drift in the horizontal wind direction. A seeded feed pulse near 1.38 Hz drives the injected fuel and the smoothed point light. These signals follow simulation time, including replay.
+
+```js
+const spread = createIgnition(hostMesh, [
+  { position: [0, .1, 0], temperature: 2, fuel: 8 },
+  { position: [0, .35, 0], threshold: .6, fuel: 12, radius: .06 }
+], { ...domain, reach: .15 })
+const active = createFluidFire(renderer, { ...domain, spread })
+```
+
+Supply points sampled on the host in its local frame. Their world positions are frozen at creation. Initial heat defaults to zero. A burning neighbour contributes heat per second weighted by one minus distance divided by reach. Threshold defaults to 1, fuel to 12 seconds, radius to .055 and reach to .12. The graph uses proximity, so points across a narrow gap can ignite. Heat is a graph state independent of gas temperature. Inspect `spread.points` for heat, remaining fuel and power. Each solver owns its spread clock.
+
+### Simulation and playback
+
+The fixed step is 1/30 s. Each update runs all elapsed steps. Clamp long pauses in the application if real time can slip. A semi-Lagrangian backtrace predicts velocity and three scalars. A reverse sample corrects scalar transport with MacCormack and clamps it to the eight original donor cells. Curl confinement, buoyancy, drag, wind and source agitation act before projection. A half-grid solve on each axis keeps pressure between steps. Divergence is averaged over eight fine cells and rescaled for the coarse spacing. The coarse pressure is interpolated back and relaxed twice at full resolution. Projection blocks inward velocity on solid faces.
+
+The raster solver keeps z slices in rectangular sheets for simultaneous velocity, gas and two coordinate outputs in one draw. Per-layer rendering would require up to 160 draw submissions per full pass. No layer-versus-atlas speed comparison was made. Integer neighbours use texelFetch and interpolation uses two explicit LOD-zero samples. A native 3D texture stores periodic curl detail. The coordinate fields travel with the flow, resetting alternately every twelve ticks when their blend weight is zero. The reaction consumes fuel, heats gas and produces soot. Cooling and soot decay continue above the source. This collocated grid is dissipative. Advection and projection are approximate and do not guarantee global mass conservation. Thin diagonal barriers and under-resolved vents need inspection.
+
+`reset()` clears history. Live `seek(seconds)` replays from zero for backwards jumps. Repeatability assumes the same device, seed, unchanged inputs and renderer state. For scrubbing or repeated shots, bake offline from the current state.
+
+```js
+fire.seek(2)
+const clip = bakeFluid(renderer, fire, 90, 2)
+const player = playFluid(clip, { loop: true })
+const playback = createFluidView(renderer, player, domain)
+player.seek(1.25)
+playback.render(scene, camera)
+// Replace the live light with player.light at the same position for playback.
+// Dispose playback and player separately when done.
+```
+
+Capture advances the live solver by (count − 1) × stride steps. It synchronously reads two quantized channels per voxel plus a brightness value per frame. Default stride 2 gives 15 fps. Retain the returned typed arrays and metadata. The player uploads one atlas per frame change, reuses its buffer, holds the final frame by default and wraps in loop mode. There is no seam blending or fluid simulation on playback. Choose matching endpoints. Clips omit velocity, fuel and flowing detail coordinates. Playback retains the baked heat and soot, with smoother edges than live rendering. It cannot resume simulation. Legacy square clips infer missing height from the width. Check available memory before baking long clips, particularly at high quality.
+
+The view renders the opaque scene into a linear colour and depth target. Use a standard perspective camera and conventional depth, full viewport, no XR or logarithmic depth. Marching stops softly at the reconstructed surface. A stable substep jitter and four depth-weighted taps reconstruct half resolution. Emission samples the Wien approximation to blackbody radiance at 650, 550 and 450 nm. The temperature front maps to 1290–2630 K for shading. These are artistic calibration points. The solver transports normalized heat. Beer–Lambert attenuation integrates flame and soot along the same ray. A per-channel exposure curve compresses the integrated radiance before composition with the unexposed background. This lets a dense hot region cover the sky while leaving the night dark. The alpha channel of the existing curl texture carries a fine scalar field. Both curl and scalar detail follow the same velocity-advected coordinates, with less vertical stretching in fast updrafts. A separate lighting pass integrates eight samples toward the flame and sky at quarter xy resolution, preserving z slices. The march samples this field with a dynamic iteration bound. The view adds a wide separable bloom. The lab uses the coarsest lighting mip to modulate three moving shadow-casting spot samples and the point light. The standalone point light follows the smoothed fuel feed. Add it and position it explicitly. The vehicle uses a second camera below the road, hiding that surface for the reflection. The reflected scene and gas share the main lighting field and the road selects blurred reflection mips according to wetness.
+
+Two optional view controls affect shading only. Pass `smokeHeight` to `createFluidView` in domain widths above the base. This sets the centre of a soft, locally distorted transition to soot. Without it, smoke depends on the transported soot and temperature alone. The vehicle, house and tree use 0.415, 0.66 and 0.78 respectively. Set `view.growth` between 0 and 1 to reveal the initial front (default 1). The studies ramp from 0.38 to 1 over 1.65 seconds for the car, 1.3 for the house and 0.65 for the oak. When seeking or playing a clip, set this value from the playback clock. Clips omit the live coordinate maps.
+
+The solver option `ignitionDuration` sets the initial spread time in seconds. Zero (default) starts all vents together. The vehicle, house and tree use 1.54, 1.04 and 0.48 seconds respectively. A positive duration delays fuel and jet momentum in seeded patches across each opening. Crosswise shear and extra cooling aloft weaken the starting vortex during that interval. This runs inside the existing reaction pass. A rewind starts the same sequence again. This global startup interval is independent of later mesh ignition.
+
+The march samples a broad curl field and adds a finer octave at the edges, using the same two transported maps. The fine octave costs two additional 3D reads where active. Dilute smoke gets more displacement than the hot core. The light pass attenuates incident firelight and skylight separately. There is no new render target or pass.
+
+### Startup diagnostics
+
+Use `?compile` by itself for the vehicle, or append `&compile` to any study below. The lab presents controls and a progress message before warming programs. Three.js compileAsync polls KHR_parallel_shader_compile when available. Diagnostics measure wall time from program creation to observed link completion on the local context, including driver and scheduling delays. Without the extension, diagnostics explicitly check link status synchronously. Results overlap when compiled concurrently. Numbers are neither GPU draw times nor a measure of driver cache misses. The first draw can create extra depth and material variants. The lab sets `document.body.dataset.ready` to `true` after submitting that draw. A ready page has not necessarily finished its first simulation step.
+
+### Lab and cost
+
+Append a query to the lab root. Append `&bench&width=320&height=240` to print the WebGL renderer string, grid dimensions, drawing buffer size and synchronized wall milliseconds per frame, or omit dimensions for window resolution. After a four-step warmup and a readback fence, the page measures twenty frames with one simulation step each. The final fence is included. Use `&bench=3` for a short software run. The optional frame count is capped at 120 and defaults to 20. This samples early fire and does not represent a fully burning crown. When EXT_disjoint_timer_query_webgl2 is available, a GPU query brackets the measured frames of the complete study, including simulation, shadows, geometry and postprocessing. Invalid, missing and timed-out query results are shown as unmeasured. Use `window.fluid.measurement` to read the result in automation.
+
+| Study | Low | Medium | High |
+| --- | --- | --- | --- |
+| Vehicle | `?fluid=vehicle&quality=low` | `?fluid=vehicle&quality=medium` | `?fluid=vehicle&quality=high` |
+| House | `?fluid=house&quality=low` | `?fluid=house&quality=medium` | `?fluid=house&quality=high` |
+| Tree | `?fluid=tree&quality=low` | `?fluid=tree&quality=medium` | `?fluid=tree&quality=high` |
+
+| Level | Grid | Atlas | Coarse + fine pressure iterations | Draws per step | Samples per width | Solver GPU MiB | Clip KiB/frame |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Preview | 24 × 36 × 24 | 144 × 144 | 6 + 2 | 15 | 56 | 2.08 | 40.5 |
+| Low | 64 × 96 × 64 | 512 × 768 | 8 + 2 | 17 | 96 | 39.38 | 768 |
+| Medium | 96 × 160 × 96 | 1152 × 1280 | 8 + 2 | 17 | 128 | 147.66 | 2880 |
+| High | 160 × 256 × 160 | 2560 × 2560 | 10 + 2 | 19 | 176 | 656.25 | 12800 |
+
+Preview is available explicitly as `quality=preview` for small software checks. Low is the default. Estimated solver storage is 105 bytes per fine cell. Twelve RGBA16F attachments use 96 bytes, two R16F pressure buffers use 4, the RGBA8 mask uses 4 and the eighth-sized coarse attachments contribute 1. Add 4 CPU bytes per cell for the mask, doubled with spread. The view adds approximately 14.45 bytes per output pixel for colour, depth, half-resolution gas and bloom surfaces, 128 KiB for the curl texture and about 0.67 GPU bytes per fine cell for lighting including mips (2.67 on preview). This excludes geometry, shadows, driver overhead, framebuffer and additional reflection surfaces. A normal view adds five screen-space draws plus the scene and shadows. The vehicle adds a second view at one third linear size with four screen-space draws and reuses lighting and shadows.
+
+Clip sizes exclude four bytes of light per frame and metadata. Playback uses a single RGBA8 atlas on CPU and GPU. Baking adds a temporary RGBA8 target and readback buffer. Ninety high frames alone need 1125 MiB. Prefer short clips at lower resolution.
+
+### Software checks
+
+The benchmark readout was checked with Chromium on ANGLE Mesa llvmpipe (LLVM 19.1.7), a shared CPU after the captures finished. At 320 × 240, low grid, `&bench=3`, one run measured 670.0 ms/frame for the vehicle, 528.8 for the house and 496.8 for the tree. These short wall times verify the measurement path only. At 320 × 240 with high, manual mode and compile diagnostics, the three pages reached ready in 5.10, 3.37 and 2.19 seconds respectively on llvmpipe. These measurements include setup and shader cache effects. The owner measured 5.56 ms/frame at 1280 × 720 on high with a laptop RTX 3080 and D3D11 before the rendering changes. To check the revised 11 ms target use `?fluid=vehicle&quality=high&width=1280&height=720&bench` and repeat for house and tree. The new hardware timings and startup latency are unmeasured.
+
+The earlier high startup check used the built lab, Chromium with ANGLE Vulkan SwiftShader (Subzero), 320 × 240, `&compile&manual` and a shared cloud CPU. KHR_parallel_shader_compile was unavailable. The table shows one run with synchronous link checks. Ready time includes navigation, setup, allocating and clearing targets, and submitting the first view. Another render ran concurrently.
+
+| Study | Programs observed | March link ms | Slowest link ms | Navigation to ready s |
+| --- | ---: | ---: | ---: | ---: |
+| Vehicle | 29 | 20.4 | 200.5 | 19.89 |
+| House | 24 | 25.2 | 131.1 | 11.10 |
+| Tree | 23 | 15.5 | 128.7 | 16.26 |
+
+A separate pass at the same viewport used the three high URLs above with automatic playback and no diagnostics. From navigation start to the ready attribute, Chromium reported 3.98 s for the vehicle, 6.13 s for the house and 5.38 s for the tree. The observation came from a page mutation observer. Neither test runs the Windows D3D11 compiler.
+
+For a short software cost check, use `?fluid=vehicle&quality=low&manual&width=320&height=240`. In the browser console, run the snippet once after the page is ready. This reduced check forces completion after every frame and measures the early plume. The lab benchmark above is preferable for hardware measurements.
+
+```js
+const { r, draw } = window.fluid
+const gl = r.getContext()
+const pixel = new Uint8Array(4)
+const times = []
+for (let i = 0; i < 4; i++) {
+  const start = performance.now()
+  draw(1)
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  times.push(performance.now() - start)
+}
+console.log(times.slice(1))
+```
+
+| Vehicle grid | Three synchronized wall times, ms | Median, ms |
+| --- | --- | ---: |
+| Low | 7798, 7232, 8383 | 7798 |
+| Medium | 10816, 9018, 7870 | 9018 |
+| High | 26839, 23623, 25096 | 25096 |
+
+These measurements include shadows, reflection, scene rendering, the solver, the volume and a blocking read on SwiftShader during other capture work. The CPU was shared and the sample is small. They cannot establish GPU performance. The revised 11 ms high target on RTX 3080 laptop hardware, D3D11 startup, mature-fire frame cost, hardware timer results, peak memory and bake throughput are unverified.

@@ -242,7 +242,7 @@ export function mountLab(api) {
     if(which==='gallery'){
       family=-1
       body=`<div id="families">${families.map((n,i)=>`<button data-group="${i-1}">${n}</button>`).join('')}</div>
-        <div id="choices" class="scroll"></div>`
+        <a style="color:#ffb271" href="?fluid=vehicle">Fluid fire · WebGL 2 ↗</a><div id="choices" class="scroll"></div>`
     }else if(which==='settings')body=settings()
     else if(which==='tints'){
       body=`<div id="tints" class="scroll">${paletteKeys.map(key=>`<button data-hue="${key}" aria-current="${key===state.palette}">${swatch(key)}${name(key)}${key===state.palette?icon('check'):''}</button>`).join('')}</div>`

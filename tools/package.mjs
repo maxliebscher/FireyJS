@@ -28,7 +28,7 @@ const readme=['# FireyJS',pkg.description,quick.trim(),
 await writeFile(resolve(stage,'README.md'),readme+'\n')
 const [packed]=JSON.parse(npm(['pack','--pack-destination',resolve('releases'),'--json'],stage))
 assert.equal(packed.version,pkg.version)
-assert.ok(packed.files.every(({path})=>/^(src\/[^/]+\.js|src\/(charcoal|steel)\.webp|docs\/[^/]+\.md|README\.md|LICENSE|package\.json)$/.test(path)))
+assert.ok(packed.files.every(({path})=>/^(src\/[^/]+\.(js|d\.ts)|src\/(charcoal|steel)\.webp|docs\/[^/]+\.md|README\.md|LICENSE|package\.json)$/.test(path)))
 assert.ok(packed.files.some(({path})=>path==='src/index.js'))
 for(const asset of ['charcoal.webp','steel.webp','acoustics.js']){
   assert.ok(packed.files.some(({path})=>path==='src/'+asset))
