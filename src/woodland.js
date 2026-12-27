@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CylinderGeometry, DoubleSide, IcosahedronGeometry, PlaneGeometry, Quaternion, Vector3
+  CylinderGeometry, DoubleSide, IcosahedronGeometry, PlaneGeometry, Quaternion, Vector3
 } from 'three'
 import { workshop, pixels } from './workshop.js'
 import { periodic, random, TAU } from './math.js'
@@ -43,6 +43,7 @@ export function woodland(seed=427){
     const a=60+148*noise(u*64,v*6)+47*rand()
     c[0]=a;c[1]=a*.81;c[2]=a*.58
   }),128,128)
+  const contacts=[]
   const trees=Array.from({length:112},(_,i)=>{
     const x=i<9?((i%2?1:-1)*(2.6+rand()*3)):rand()*36-18
     const z=i<9?-(x<0?2.45:.65)-rand()*3.4:-4-rand()*18
@@ -60,6 +61,7 @@ export function woodland(seed=427){
     const {x,z,h,r}=trees[i]
     o.position.set(x,h*.49,z)
     o.scale.set(r,h,r)
+    contacts.push({x,z,r:r*1.52})
     c.multiplyScalar(.45+rand()*.55)
   })
   trunks.castShadow=trunks.receiveShadow=true
@@ -73,11 +75,11 @@ export function woodland(seed=427){
   const leaves=kit.surface(0x607855,.92,0,{map:bough(kit),alphaTest:.28,side:DoubleSide,alphaToCoverage:true})
   const axis=new Vector3(1,0,0),twist=new Quaternion(),dir=new Vector3()
   kit.instances(object,new PlaneGeometry(),leaves,trees.length*74,(o,i,c)=>{
-    const {x,z,h,bare,phase}=trees[Math.floor(i/74)]
+    const {x,z,h,bare,phase,r}=trees[Math.floor(i/74)]
     const t=(i%74+rand())/74,a=phase+i*2.4+rand()*.73
     const length=h*(.032+.227*(1-t)**.82)*(.73+.38*rand())
     dir.set(Math.cos(a),.52*t-.38+rand()*.29,Math.sin(a)).normalize()
-    o.position.set(x+.36*trees[Math.floor(i/74)].r*(bare+t*(1-bare))**2,h*(bare+t*(1-bare)),z).addScaledVector(dir,length*.49)
+    o.position.set(x+.36*r*(bare+t*(1-bare))**2,h*(bare+t*(1-bare)),z).addScaledVector(dir,length*.49)
     o.quaternion.setFromUnitVectors(axis,dir).multiply(twist.setFromAxisAngle(axis,rand()*TAU))
     o.scale.set(length,length*.77,1)
     c.multiplyScalar(.34+.68*rand())
@@ -101,17 +103,19 @@ export function woodland(seed=427){
       const lane=Math.abs(x-.42*Math.sin(z*1.7))
       const outside=k&&lane>.84&&Math.abs(z)>.52
       o.position.set(x,.015*r,outside?z:Math.min(-1.7-r,z))
+      contacts.push({x,z:o.position.z,r})
       o.rotation.set(.37*rand(),TAU*rand(),.28*rand())
       o.scale.set(r,(.35+rand()*.39)*r,r*(.58+.49*rand()))
       c.multiplyScalar(.38+.7*rand())
     })
-    stones.castShadow=stones.receiveShadow=true
+    stones.castShadow=k===0
+    stones.receiveShadow=true
   }
-  litter(kit)
+  litter(kit,contacts)
   return kit
 }
 
-function litter(kit){
+function litter(kit,contacts){
   const {object,rand}=kit
   const dirt=periodic(128,kit.seed+47)
   // Two worn ruts bend together through the break in the trees.
@@ -134,6 +138,18 @@ function litter(kit){
       data[index+2]*=tint*.72
     }
   }
+  // Bake contact into the soil. Only the larger shapes need six
+  // shadow views from the fire, even at grazing camera angles.
+  for(const {x,z,r} of contacts){
+    const size=r*width/18,u=width*(.5+x/18),v=width*(.5-z/18)
+    const span=Math.ceil(size*2)
+    for(let i=-span;i<=span;i++)for(let j=-span;j<=span;j++){
+      const a=Math.round(u+i),b=Math.round(v+j)
+      if(a<0||b<0||a>=width||b>=width)continue
+      const k=4*(b*width+a),occlusion=1-.92*Math.exp(-(i*i+j*j)/(size*size))
+      for(let channel=0;channel<3;channel++)data[k+channel]*=occlusion
+    }
+  }
   const soil=kit.surface(0x594e43,.96,0,{map:floor,bumpMap:floor,bumpScale:.027})
   const ground=kit.mesh(object,new PlaneGeometry(18,18),soil,0,0,0)
   ground.rotation.x=-Math.PI/2
@@ -141,13 +157,13 @@ function litter(kit){
   const fringe=kit.mesh(object,new PlaneGeometry(80,80),kit.surface(0x312c29),0,-.013,0)
   fringe.rotation.x=-Math.PI/2
   const debris=kit.surface(0x61442d)
-  const sticks=kit.instances(object,new BoxGeometry(),debris,1300,(o,i,c)=>{
+  const sticks=kit.instances(object,new CylinderGeometry(.18,.58,1,4,1,true),debris,1300,(o,i,c)=>{
     const x=rand()*11-5.5,z=rand()*8-5.5
     const twig=i<230,w=twig?.005+.007*rand():.005
     const lane=Math.abs(x-.42*Math.sin(z*1.7))
-    o.position.set(x,w*.37,z)
-    o.rotation.set(0,rand()*TAU,rand()*.58)
-    o.scale.set(w,w,(twig?.19:.097)*(.28+rand()))
+    o.position.set(x,w*.24,z)
+    o.rotation.set(Math.PI*.5,rand()*TAU,rand()*.58,'YXZ')
+    o.scale.set(w,(twig?.19:.097)*(.28+rand()),w)
     if(Math.abs(lane-.64)<.14||dirt(x,z)<.27)o.scale.multiplyScalar(.23)
     c.multiplyScalar(.15+rand()*.97)
   })

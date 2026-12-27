@@ -126,6 +126,13 @@ function clinker(kit,y,r,bowl){
     o.rotation.y=a+rand()
     c.multiplyScalar(.19+.76*rand())
   })
+  if(!bowl)kit.instances(kit.object,shape,kit.surface(0x302929),76,(o,i,c)=>{
+    const a=rand()*TAU,d=r*(.83+.47*rand()**2),size=.009+.039*rand()**2
+    o.position.set(d*Math.cos(a),.002,d*Math.sin(a))
+    o.scale.set(size,.55*size,size*.79)
+    o.rotation.y=a
+    c.multiplyScalar(.47+.79*rand())
+  })
   map.repeat.set(.56,.56)
   return (t,power)=>{
     mat.emissiveIntensity=power*(.66+.23*Math.sin(t*2.7)+.09*Math.sin(t*4.76))
@@ -243,7 +250,7 @@ export async function createOutdoorFire({
         await prepareCarbon(kit,renderer,quality,grain)
         logs=hearth(kit,object,{y,radius:r,spent,logs:spent?4:5})
       }
-      if(!far&&(spent||bowl))coals=clinker(kit,y,r,bowl)
+      if(!far&&(spent||bowl||preset==='bonfire'))coals=clinker(kit,y,r,bowl)
       if(ash||bowl&&!far)drift=await flakes(kit,wind,far,renderer,bowl)
     }
     const bonfire=preset==='bonfire'
