@@ -136,3 +136,23 @@ test('wood preheats before the first lick and emits no smoke from before ignitio
     assert.equal(smoke.instanceCount,0)
   }finally{fire.dispose()}
 })
+
+test('seeded light repeats across instances without single-frame flashes',async()=>{
+  for(const preset of outdoorPresets){
+    const effect=await createOutdoorFire({preset,far:true})
+    let peak=0,change=0,previous=0
+    try{
+      for(let i=0;i<150;i++){
+        effect.update(i/30)
+        const value=effect.light.intensity
+        if(i)change=Math.max(change,Math.abs(value-previous))
+        peak=Math.max(peak,value)
+        previous=value
+      }
+      assert.ok(peak>0&&change<.1*peak,preset)
+      const copy=await createOutdoorFire({preset,far:true})
+      try{assert.deepEqual(sample(effect,1.31),sample(copy,1.31))}
+      finally{copy.dispose()}
+    }finally{effect.dispose()}
+  }
+})

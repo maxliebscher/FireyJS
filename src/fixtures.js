@@ -97,7 +97,7 @@ export async function createFireFixture({
       const retained=char?.82*smooth(.001,.14,state.fuel):combustible?feed:0
       const embers=char&&!wick&&state.lit?smooth(.002,.124,state.fuel)*.76:0
       state.glow=Math.max(state.power,intensity*Math.max(embers,cooling*retained))
-      if(char&&fire.state.ignitionAge!=null)state.glow*=smooth(0,.154,fire.state.ignitionAge)
+      if(char&&options.coldStart&&fire.state.ignitionAge!=null)state.glow*=smooth(0,.154,fire.state.ignitionAge)
       if(logs)kit.carbon.respond(fire.state,logs.radius,ports?.[0]?.width??fire.profile.width)
       animate?.(time,state.power,state.fuel,state.glow,fire.state.palette,fire.state)
       if(logs)state.settled=logs.settled

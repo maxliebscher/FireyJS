@@ -218,6 +218,7 @@ export async function createOutdoorFire({
   const kit=workshop(seed),{object,rand}=kit
   const hand=preset==='torch',bowl=preset==='brazier',arrow=preset==='arrow'
   const straw=preset==='thatch',ash=preset==='embers',spent=ash||preset==='charcoal'
+  if(hand&&carry!=null&&typeof carry!=='function')throw TypeError('Expected a carry function')
   const profile=hand||arrow?'torch':bowl?'brazier':spent?'embers':'campfire'
   const root=kit.group(),ports=[],center=new Vector3(),previous=new Vector3()
   const height=hand?.63:arrow?.29:bowl?.95:straw?.7:spent?.48:1.31
@@ -288,6 +289,8 @@ export async function createOutdoorFire({
       ports:straw?ports:undefined,width,height,wind,particles:!far&&!arrow,
       coldStart:bowl||bonfire,smoke:straw?.43:undefined})
     mount.add(fire.object)
+    // A seek supplies the entire wind sample. Do not retain earlier
+    // renderer calls as weather history when reconstructing this shot.
     fire.state.instantWind=true
     const light=fire.light
     const shimmer=heatHaze&&!far?haze(kit,mount,height):null
@@ -321,11 +324,13 @@ export async function createOutdoorFire({
       const fuel=state.fuel=bonfire?1-smooth(1,18,t):spent?1-smooth(1,46,t):1
       drift?.(t,fuel)
       patch.intensity=bonfire?smooth(.012,.43,fuel):spent?fuel:arrow?.74+.26*smooth(impact,impact+.21,t):1
+      if(straw&&coverage===0)patch.intensity=0
       patch.wind[0]=wind[0]-vx*2.15
       patch.wind[1]=wind[1]-vz*2.15
       fire.set(patch)
       const f=fire.update(t)
-      const glow=bonfire||bowl?smooth(0,.15,t)*(.71+.29*fuel)*(1-smooth(18,47,t)):f.power
+      const ignition=smooth(0,.15,t)
+      const glow=bonfire?ignition*(.71+.29*fuel)*(1-smooth(18,47,t)):bowl?ignition:f.power
       state.power=f.power*coverage
       cloth?.(t,f.power,fuel,glow)
       if(logs){

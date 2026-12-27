@@ -203,7 +203,7 @@ export async function createFire({
       staggered=state.frontAge<.851
     }
     const base=state.lit?-1:smooth(0,decay,since)*(wood?.67:.47)-.13
-    const tip=state.lit&&relit<buildup?.058+1.12*(from+(1-from)*smooth(preheat,buildup,relit)):2
+    const tip=state.lit&&relit<buildup?.058+1.12*(from+(1-from)*smooth(wood?preheat:0,buildup,relit)):2
     const style=profile.kind==='wick'?(preset==='match'?1.36:preset==='lighter'?.77:preset==='lamp'?.21:.35):
       profile.kind==='jet'?(preset==='dragon'?1:0):ambient
     const flow=wood||wick?gust(t,wick?.121:.328,seed*.017):1
