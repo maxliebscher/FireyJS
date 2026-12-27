@@ -114,8 +114,8 @@ function haze(kit,parent,height){
     c[1]=77+102*noise(u*8+9,v*4)
     c[2]=255
   }),64,64)
-  const m=kit.own(new MeshPhysicalMaterial({transmission:1,roughness:0,ior:1.06,
-    thickness:.16*height,normalMap,normalScale:new Vector2(1,1),transparent:true,depthWrite:false}))
+  const m=kit.own(new MeshPhysicalMaterial({transmission:1,roughness:0,ior:1.11,
+    thickness:.27*height,normalMap,normalScale:new Vector2(1,1),transparent:true,depthWrite:false}))
   const lens=kit.sphere(parent,m,0,0,0,height*.23,height*.53,height*.22,12)
   return (t,light,power)=>{
     lens.position.copy(light.position)
@@ -152,6 +152,8 @@ async function wake(kit,renderer,far,wind){
   const n=far?8:48,cloud=await makeCloud({renderer,capacity:n*2})
   kit.object.add(cloud.mesh)
   kit.own(cloud)
+  const smoke=far?null:kit.own(await makeCloud({renderer,capacity:n,soot:true}))
+  if(smoke)kit.object.add(smoke.mesh)
   const samples=Float32Array.from({length:n*3},kit.rand)
   return t=>{
     const dt=t-impact
@@ -161,7 +163,11 @@ async function wake(kit,renderer,far,wind){
       if(then>=0&&then<impact){
         const x=6*(then-impact)+age*(wind[0]*.37+b),y=altitude(then)+age*(a+.28)
         const z=age*(wind[1]*.37+.24*Math.cos(phi))
-        cloud.put(x,y,z,x-.048,y+.008,z,.005,.005,4,.72,.041,1-age/.42,age,b)
+        const shutter=.003+.009*b
+        const rise=4.786-9.81*then
+        cloud.put(x,y,z,x-6*shutter,y-rise*shutter,z,.005,.005,4,.72,.041,1-age/.42,age,b)
+        const r=.045+.34*age
+        smoke?.put(x,y,z,x,y,z,r,r*1.35,.174,.149,.138,.26*(1-age/.42),age,1+phi)
       }
       if(dt>=0&&dt<.59){
         const x=dt*a*Math.cos(phi),z=dt*a*Math.sin(phi),y=.04+dt*(.53+b*2.15-4.905*dt)
@@ -169,6 +175,7 @@ async function wake(kit,renderer,far,wind){
       }
     }
     cloud.commit()
+    smoke?.commit()
   }
 }
 

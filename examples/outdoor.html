@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FireyJS · Outdoor fires</title>
+  <link rel="icon" href="data:,">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;color:#f8e9d8;background:#080e18;font:14px system-ui}
+    canvas{display:block;width:100vw;height:100dvh}
+    header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 4vw}
+    header{top:0;background:linear-gradient(#050912cf,transparent)}
+    footer{bottom:0;background:linear-gradient(transparent,#050912)}
+    strong{letter-spacing:.15em;font-size:12px;color:#ffad66}
+    button,select{background:#121927;color:inherit;padding:9px 14px;border:1px solid #ffffff3d;border-radius:6px;cursor:pointer;font:inherit}
+    input{accent-color:#ff964b;vertical-align:middle}
+    output{font-variant-numeric:tabular-nums;min-width:5em}
+    #clock{flex:1}
+    #cost{margin-left:auto;color:#c3ccdc;font-size:12px}
+    @media(max-width:680px){#cost,strong{display:none}header,footer{gap:7px;padding:12px}body{font-size:12px}select,button{padding:7px}#clock{min-width:36vw}}
+  </style>
+</head>
+<body>
+  <header>
+    <strong>FIREYJS</strong>
+    <select id="preset" aria-label="Outdoor scene"></select>
+    <select id="view" aria-label="Camera"><option>Eye level</option><option>Close</option><option>Distant</option></select>
+    <label><input id="far" type="checkbox"> Far model</label>
+    <label><input id="haze" type="checkbox"> Heat haze</label>
+    <span id="cost">Preparing fire…</span>
+  </header>
+  <footer>
+    <button id="play">Pause</button>
+    <input id="clock" aria-label="Seconds" type="range" min="0" max="22" step=".001">
+    <output id="time"></output>
+    <label>Wind <input id="wind" type="range" min="-6" max="6" step=".1" value="1.2"></label>
+  </footer>
+  <script type="module" src="./outdoor.js"></script>
+</body>
+</html>
