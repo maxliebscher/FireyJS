@@ -24,6 +24,7 @@ interface Live extends Volume {
   readonly coordA:Texture
   readonly coordB:Texture
   readonly blend:number
+  readonly age:number
 }
 interface Clip {
   frames:Uint8Array

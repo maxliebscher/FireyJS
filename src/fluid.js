@@ -149,7 +149,10 @@ void main(){
     g.x*=1.-.095*front*smoothstep(.15,.55,local.y)*(1.-min(feed,1.));
   }
   // Do not replicate soot into the domain through the floor.
-  g.z=min(1.,g.z*.991*smoothstep(-.5,N*.12,p.y)+burn*.91+.15*s.g);
+  // Early combustion is lean. Delay soot at emission so the leading
+  // vortex stays dilute even after the inlet reaches full output.
+  float yieldScale=.024+.976*smoothstep(.57,1.,ignition);
+  g.z=min(1.,g.z*.991*smoothstep(-.5,N*.12,p.y)+yieldScale*(burn*.91+.15*s.g));
   float rise=.0038*g.x+.0016*g.z+.002*s.g;
   u+=N*(Y*rise+wind/900.+vec3(pulse.y,0.,pulse.z)/900.);
   u.xz+=clamp(wind.xz*36.,-1.,1.)*N*.0018*g.z*smoothstep(.32,.68,local.y);
@@ -369,6 +372,7 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
   }
   return {n,h,size,rows,samples,light,update,reset,
     compile(){return Promise.all(passes.map(p=>p.compile(renderer,aux)))},
+    get age(){return frame*dt},
     get blend(){return 1-Math.abs((Math.max(frame-1,0)%24)/12-1)},
     get coordA(){return banks[frame&1].textures[2]},
     get coordB(){return banks[frame&1].textures[3]},
