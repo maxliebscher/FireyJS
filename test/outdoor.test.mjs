@@ -1,0 +1,138 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Group, Vector3 } from 'three'
+import { createOutdoorFire, outdoorPresets } from 'fireyjs/outdoor'
+import { createFire } from 'fireyjs'
+
+function sample(effect,time){
+  const state=effect.update(time)
+  assert.equal(state,effect.state)
+  effect.object.updateMatrixWorld()
+  const {light}=effect
+  const values=[...light.color.toArray(),light.intensity,...light.matrixWorld.elements]
+  effect.object.traverseVisible(part=>{
+    if(!part.isMesh)return
+    values.push(...part.matrixWorld.elements)
+    if(part.isInstancedMesh)values.push(...part.instanceMatrix.array,...part.instanceColor.array)
+    const {attributes,instanceCount}=part.geometry
+    for(const name of ['fyPort','fyExtent','fyOrigin','fyTail','fyColor']){
+      const attr=attributes[name]
+      if(attr)values.push(...attr.array.subarray(0,instanceCount*4))
+    }
+    const heat=part.material.emissive
+    if(heat)values.push(...heat.toArray(),part.material.emissiveIntensity)
+  })
+  assert.ok(values.every(Number.isFinite))
+  return {values,...state}
+}
+
+test('outdoor effects seek across ignition, flight and burnout with stable buffers',async()=>{
+  assert.equal(outdoorPresets.length,7)
+  for(const preset of outdoorPresets)for(const far of [false,true]){
+    const effect=await createOutdoorFire({preset,seed:27,wind:[2,-1],quality:'preview',far,heatHaze:true})
+    const scene=new Group()
+    scene.add(effect.object)
+    try{
+      const buffers=[]
+      let lenses=0
+      effect.object.traverse(o=>{
+        if(o.material?.transmission)lenses++
+        if(o.geometry)for(const a of Object.values(o.geometry.attributes))buffers.push([a,a.array])
+      })
+      assert.equal(lenses,far?0:1)
+      const t=preset==='arrow'?1.26:2.13
+      const first=sample(effect,t)
+      effect.update(49)
+      effect.update(.07)
+      effect.update(.91)
+      assert.deepEqual(sample(effect,t),first,preset)
+      for(const [a,array] of buffers)assert.equal(a.array,array)
+      assert.throws(()=>effect.update(-1),RangeError)
+    }finally{
+      effect.dispose()
+      effect.dispose()
+      assert.equal(scene.children.length,0)
+    }
+  }
+})
+
+test('carried flame leans against motion and follows a changing crosswind on a seek',async()=>{
+  const wind=[0,0]
+  const effect=await createOutdoorFire({preset:'torch',wind,carry:(t,p)=>p.set(2*t,1,0)})
+  try{
+    effect.update(.5)
+    assert.ok(effect.fire.state.draftX<0)
+    wind[0]=6
+    effect.update(.9)
+    assert.ok(effect.fire.state.draftX>0)
+    assert.ok(effect.light.getWorldPosition(new Vector3()).x>1.8)
+    const again=sample(effect,.5)
+    effect.update(.12)
+    assert.deepEqual(sample(effect,.5),again)
+  }finally{effect.dispose()}
+})
+
+test('arrow head stops at ground contact, sheds its wake and keeps burning',async()=>{
+  const effect=await createOutdoorFire({preset:'arrow'})
+  try{
+    const sparks=effect.object.getObjectByName('FireyJS • sparks')
+    const p=new Vector3()
+    effect.update(.52)
+    assert.ok(effect.fire.object.getWorldPosition(p).y>2)
+    assert.ok(sparks.geometry.instanceCount>0)
+    effect.update(1.24)
+    effect.fire.object.getWorldPosition(p)
+    assert.ok(p.y>0&&p.y<.06)
+    assert.ok(sparks.geometry.instanceCount>40)
+    effect.update(2)
+    assert.ok(effect.fire.object.getWorldPosition(new Vector3()).equals(p))
+    assert.equal(sparks.geometry.instanceCount,0)
+    assert.ok(effect.light.intensity>0)
+  }finally{effect.dispose()}
+})
+
+test('two supports settle before the bonfire cools to dark charcoal',async()=>{
+  const effect=await createOutdoorFire({quality:'preview'})
+  try{
+    assert.equal(effect.update(0).settled,0)
+    assert.equal(effect.light.intensity,0)
+    assert.equal(effect.update(18).settled,2)
+    assert.equal(effect.state.power,0)
+    assert.ok(effect.light.intensity>0)
+    effect.update(48)
+    assert.equal(effect.light.intensity,0)
+    assert.equal(effect.update(2).settled,0)
+  }finally{effect.dispose()}
+})
+
+test('thatch light follows the front, then goes out at both detail levels',async()=>{
+  for(const far of [false,true]){
+    const effect=await createOutdoorFire({preset:'thatch',quality:'preview',far})
+    try{
+      effect.update(.51)
+      assert.ok(effect.light.position.x<-.42)
+      effect.update(4)
+      assert.ok(effect.light.position.x>.1)
+      effect.update(10)
+      assert.equal(effect.light.intensity,0)
+    }finally{effect.dispose()}
+  }
+})
+
+test('wood preheats before the first lick and emits no smoke from before ignition',async()=>{
+  const fire=await createFire({coldStart:true,smoke:1,quality:'preview'})
+  try{
+    const smoke=fire.object.getObjectByName('FireyJS • smoke').geometry
+    assert.equal(fire.update(.04).power,0)
+    assert.ok(fire.update(.18).power>0)
+    assert.equal(fire.update(.7).power,1)
+    assert.ok(smoke.instanceCount>0)
+    for(let i=0;i<smoke.instanceCount;i++){
+      const age=smoke.attributes.fyShape.getX(i)
+      assert.ok(age*2.4/fire.profile.speed<.7)
+      assert.ok(smoke.attributes.fyOrigin.getW(i)<smoke.attributes.fyTail.getW(i))
+    }
+    fire.update(.02)
+    assert.equal(smoke.instanceCount,0)
+  }finally{fire.dispose()}
+})

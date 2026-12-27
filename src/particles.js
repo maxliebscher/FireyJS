@@ -84,9 +84,9 @@ const smoke = softContact => `
     soft=mix(thread,soft,smoothstep(.32,.89,age));
     billow=mix(.85+fold.w*.44,billow,age);
   }
-  if(phase>=0.0){
+  if(phase>=0.0 && fyInfo.x>0.0){
     float strand=p.x+eddy.y*.76+fold.x*.22;
-    soft=soft*mix(.19+1.47*exp(-strand*strand*8.0),1.0,smoothstep(.04,.31,age));
+    soft=soft*mix(1.0,.19+1.47*exp(-strand*strand*8.0),fyInfo.x*(1.0-smoothstep(.04,.31,age)));
   }
   float opacity=1.0-exp(-detail.w*soft*billow*1.17);
   ${softContact?`
@@ -144,7 +144,8 @@ export async function makeCloud({ renderer, capacity, soot = false, sceneDepth, 
     bound = Math.max(bound,Math.abs(x),Math.abs(y),Math.abs(z),Math.abs(x2),Math.abs(y2),Math.abs(z2),width,height)
     count++
   }
-  function commit(debug = 0) {
+  function commit(debug = 0,filaments=0) {
+    fyInfo.x=filaments
     fyInfo.y = debug === 6 ? 1 : 0
     mesh.visible = count > 0 && (debug === 0 || debug === 6)
     if (mesh.visible) {
@@ -482,12 +483,16 @@ export async function createParticles({renderer, seed, profile, tier, preset,spa
         const shade = near?.35:wild?.058:coals?.081:.14
         const roll=.86+.28*Math.sin((t-travel)*2.12+turn*.28)
         const alpha = smooth(0,coals?.139:.18,age)*(1-smooth(.32,1,age))*amount*(wild?.91:coals?.71*roll:.64)/tier.particles
-        vapor.put(x-lag,y,z,x-lag,y,z,width*(1-.69*thread),width*(1.12+d*.44+.38*thread),
+        // Align the long axis with the rising parcel, including crosswind.
+        const span=thread*width*.33
+        const leanX=span*(draft.x*drift+p.tiltX)*1.52
+        const leanZ=span*(draft.z*drift+p.tiltZ)*1.35
+        vapor.put(x-lag+leanX,y+span,z+leanZ,x-lag-leanX,y-span,z-leanZ,width*(1-.69*thread),width*(1.12+d*.44+.38*thread),
           shade+warm*.54,shade*1.06+warm*.14,shade*1.17+warm*.031,alpha,age,a*10+.618*(epoch%91+91))
       }
     }
     sparks?.commit(debug)
-    vapor?.commit(debug)
+    vapor?.commit(debug,coals?1-smooth(.61,1.9,relit):0)
   }
   return { sparks,vapor,update,dispose() { sparks?.dispose(); vapor?.dispose() } }
 }

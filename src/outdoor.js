@@ -187,7 +187,7 @@ async function flakes(kit,wind,far,renderer){
   const ash=kit.instances(kit.object,new BoxGeometry(),kit.surface(0xd2c7af),n,(_,i,c)=>c.multiplyScalar(.52+kit.rand()))
   const samples=Float32Array.from({length:n*4},kit.rand)
   ash.frustumCulled=false
-  return t=>{
+  return (t,fuel)=>{
     for(let i=0;i<n;i++){
       const a=samples[4*i],b=samples[4*i+1],c=samples[4*i+2],d=samples[4*i+3]
       const age=(t/(1.7+c*2)+a)%1,lift=age*(1-age)
@@ -195,7 +195,7 @@ async function flakes(kit,wind,far,renderer){
         (d-.5)*.58+age*wind[1]+.11*Math.sin(t*2+b*31))
       if(i%3===0&&age<.7){
         const {x,y,z}=o.position
-        const heat=(1-age/.7)*smooth(0,.064,age)
+        const heat=(1-age/.7)*smooth(0,.064,age)*fuel
         sparks.put(x,y,z,x-wind[0]*.013,y-.022,z-wind[1]*.013,.009,.009,
           6,1.52*heat,.083,heat,age,d)
       }
@@ -316,10 +316,10 @@ export async function createOutdoorFire({
         vx=3.1*flight
         fire.object.rotation.z=flight*(.73+.47*Math.atan2(4.786-9.81*t,6))
       }
-      drift?.(t)
       const coverage=straw?spread(t,center):1
       if(straw)fire.setPorts(ports)
       const fuel=state.fuel=bonfire?1-smooth(1,18,t):spent?1-smooth(1,46,t):1
+      drift?.(t,fuel)
       patch.intensity=bonfire?smooth(.012,.43,fuel):spent?fuel:arrow?.74+.26*smooth(impact,impact+.21,t):1
       patch.wind[0]=wind[0]-vx*2.15
       patch.wind[1]=wind[1]-vz*2.15
@@ -339,7 +339,7 @@ export async function createOutdoorFire({
       }
       const pulse=.94+.043*Math.sin(7*t+seed)+.024*Math.sin(12.7*t)
       const hot=spent?0:f.power
-      const source=hot||spent?f.center:null
+      const source=(hot||spent)?f.center:null
       light.color.setRGB(1,.056+.21*hot*pulse,.007+.034*hot)
       light.position.copy(center)
       light.position.x+=width*(source?.x??0)*.55+height*f.draftX*.21
