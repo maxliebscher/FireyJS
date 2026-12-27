@@ -13,3 +13,4 @@ export { createThermalBody, createThermalStrip, sampleThermalColor, sampleTherma
 export { createFireSound, renderFireSound, prepareFireSound } from './sound.js'
 export { createFireModule, readFireWeather, fireSignalKeys } from './host.js'
 export * from './flow.js'
+export { createOutdoorFire, outdoorPresets } from './outdoor.js'

@@ -1,0 +1,283 @@
+import { BoxGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
+import { createFire } from './fire.js'
+import { createIgnition } from './ignition.js'
+import { workshop, pixels, metal } from './workshop.js'
+import { batchRigid } from './batch.js'
+import { hearth, prepareCarbon } from './charcoal.js'
+import { torch } from './hearths.js'
+import { makeCloud } from './particles.js'
+import { clamp, number, periodic, smooth, TAU, vector } from './math.js'
+
+export const outdoorPresets=Object.freeze(['torch','brazier','bonfire','arrow','thatch','embers','charcoal'])
+
+function basket(kit,far){
+  const iron=metal(kit,0x64554c,.52,.71)
+  const root=kit.object,n=far?8:19
+  kit.cylinder(root,iron,0,.223,0,.279,.26,.044,n)
+  for(let i=0;i<n;i++){
+    const x=Math.cos(i*TAU/n),z=Math.sin(i*TAU/n)
+    kit.rod(root,iron,[x*.26,.222,z*.26],[x*.389,.58,z*.389],.017,.014,far?4:8)
+  }
+  for(let i=0;i<3;i++){
+    const x=Math.cos(i*TAU/3),z=Math.sin(i*TAU/3)
+    kit.rod(root,iron,[x*.32,.005,z*.32],[x*.225,.22,z*.225],.021,.018,6)
+  }
+  if(far)kit.cylinder(root,iron,0,.58,0,.4,.39,.033,10,true)
+  else for(const [r,y] of [[.28,.245],[.36,.476],[.394,.58]])kit.ring(root,iron,0,y,0,r,.017)
+  batchRigid(kit,root)
+}
+
+// Precompute arrival times once with the same neighbour heat transfer as
+// mesh ignition. Each bundle then has a local fuel clock on arbitrary seeks.
+function roof(kit,ports,far){
+  const samples=[],materials=[],n=far?6:14
+  const root=kit.group(kit.object,0,.36,0)
+  root.rotation.x=.52
+  const straw=kit.surface(0xa67234)
+  for(let i=0;i<n;i++){
+    const x=1.96*((i+.5)/n-.5),z=(kit.rand()-.5)*.126
+    const mat=kit.own(straw.clone())
+    materials.push(mat)
+    const bundle=kit.group(root,x,0,0)
+    kit.box(bundle,mat,0,0,0,1.97/n,.106,1.26)
+    if(!far){
+      for(let j=0;j<21;j++){
+        const stalk=kit.box(bundle,mat,(kit.rand()-.5)*.135,.053+kit.rand()*.022,kit.rand()*.06,.009+kit.rand()*.012,.025,1.23+kit.rand()*.11)
+        stalk.rotation.y=(kit.rand()-.5)*.044
+      }
+      batchRigid(kit,bundle)
+    }
+    const position=[x,.076,z]
+    samples.push({position,temperature:+(i===0),threshold:1.75/n,fuel:3.6+kit.rand(),radius:.1})
+    ports.push({position:root.localToWorld(bundle.position.clone().set(...position)).toArray(),
+      width:3.5/n,height:.52+.31*kit.rand(),depth:.62,phase:37*kit.rand(),tilt:[0,0],gain:0})
+  }
+  const ignition=createIgnition(root,samples,{reach:3.6/n})
+  const start=new Float64Array(n).fill(Infinity)
+  for(let tick=0;tick<600;tick++){
+    for(let i=0;i<n;i++)if(ignition.points[i].power&&start[i]===Infinity)start[i]=tick/60
+    ignition.step(1/60)
+  }
+  return (t,center)=>{
+    let sum=0
+    center.setScalar(0)
+    for(let i=0;i<n;i++){
+      const age=t-start[i],p=ports[i],m=materials[i]
+      const gain=p.gain=smooth(0,.39,age)*(1-smooth(2,samples[i].fuel,age))
+      m.color.copy(straw.color).multiplyScalar(1-.963*smooth(0,1.54,age))
+      m.emissive.setRGB(.51,.048,.002).multiplyScalar(gain)
+      center.x+=p.position[0]*gain
+      center.y+=p.position[1]*gain
+      center.z+=p.position[2]*gain
+      sum+=gain
+    }
+    center.multiplyScalar(1/Math.max(.001,sum))
+    return sum/n
+  }
+}
+
+function haze(kit,parent,height){
+  const noise=periodic(64,kit.seed)
+  const normalMap=kit.map(pixels(64,(u,v,c)=>{
+    c[0]=77+102*noise(u*8,v*4)
+    c[1]=77+102*noise(u*8+9,v*4)
+    c[2]=255
+  }),64,64)
+  const m=kit.own(new MeshPhysicalMaterial({transmission:1,roughness:0,ior:1.06,
+    thickness:.16*height,normalMap,normalScale:new Vector2(1,1),transparent:true,depthWrite:false}))
+  const lens=kit.sphere(parent,m,0,0,0,height*.23,height*.53,height*.22,12)
+  return (t,light,power)=>{
+    lens.position.copy(light.position)
+    lens.position.y+=height*.67
+    normalMap.offset.y=-t*.73
+    m.opacity=.31*power
+    lens.visible=m.opacity>.001
+  }
+}
+
+const impact=1.2
+const altitude=t=>1.32+4.786*t-4.905*t*t
+function projectile(kit,parent,far){
+  const shaft=kit.group(parent)
+  const wood=kit.surface(0x865331),iron=kit.surface(0x383432,.48,.6)
+  kit.rod(shaft,wood,[-.76,0,0],[0,0,0],.009,.009,6)
+  kit.rod(shaft,iron,[0,0,0],[.104,0,0],.023,0,6)
+  kit.rod(shaft,kit.unlit(0xff6922),[-.073,0,0],[.012,0,0],.028,.024,7)
+  if(!far)for(let i=0;i<3;i++){
+    const fin=kit.group(shaft)
+    fin.rotation.x=i*TAU/3
+    kit.box(fin,wood,-.674,.019,0,.127,.033,.003).rotation.z=-.19
+  }
+  return t=>{
+    const u=Math.min(impact,t)
+    parent.position.set(6*(u-impact),altitude(u),0)
+    shaft.rotation.z=Math.atan2(4.786-9.81*u,6)
+  }
+}
+
+// Reconstruct the wake at emission positions. The impact shower shares
+// the streak buffer and uses the same ground plane as the embedded tip.
+async function wake(kit,renderer,far,wind){
+  const n=far?8:48,cloud=await makeCloud({renderer,capacity:n*2})
+  kit.object.add(cloud.mesh)
+  kit.own(cloud)
+  const samples=Float32Array.from({length:n*3},kit.rand)
+  return t=>{
+    const dt=t-impact
+    for(let i=0;i<n;i++){
+      const a=samples[i*3],b=samples[i*3+1],phi=samples[i*3+2]*TAU
+      const age=(i+a)*.42/n,then=t-age
+      if(then>=0&&then<impact){
+        const x=6*(then-impact)+age*(wind[0]*.37+b),y=altitude(then)+age*(a+.28)
+        const z=age*(wind[1]*.37+.24*Math.cos(phi))
+        cloud.put(x,y,z,x-.048,y+.008,z,.005,.005,4,.72,.041,1-age/.42,age,b)
+      }
+      if(dt>=0&&dt<.59){
+        const x=dt*a*Math.cos(phi),z=dt*a*Math.sin(phi),y=.04+dt*(.53+b*2.15-4.905*dt)
+        if(y>0)cloud.put(x,y,z,x*.93,y*.93,z*.93,.006,.006,5,1.4,.08,1-dt/.59,dt,b)
+      }
+    }
+    cloud.commit()
+  }
+}
+
+function flakes(kit,wind,far){
+  const n=far?9:87,o=new Object3D()
+  const ash=kit.instances(kit.object,new BoxGeometry(),kit.surface(0x948a80),n,(_,i,c)=>c.multiplyScalar(.34+kit.rand()))
+  const samples=Float32Array.from({length:n*4},kit.rand)
+  ash.frustumCulled=false
+  return t=>{
+    for(let i=0;i<n;i++){
+      const a=samples[4*i],b=samples[4*i+1],c=samples[4*i+2],d=samples[4*i+3]
+      const age=(t/(1.7+c*2)+a)%1,lift=age*(1-age)
+      o.position.set((b-.5)*.62+age*wind[0]+.13*Math.sin(t*3+a*31),.064+lift*(1+4*c),
+        (d-.5)*.58+age*wind[1]+.11*Math.sin(t*2+b*31))
+      o.rotation.set(t*4+a*31,b*63,t*(2+5*d))
+      o.scale.set(.016,.002,.023).multiplyScalar(lift*(2+4*d))
+      o.updateMatrix()
+      ash.setMatrixAt(i,o.matrix)
+    }
+    ash.instanceMatrix.needsUpdate=true
+  }
+}
+
+export async function createOutdoorFire({
+  renderer,preset='bonfire',seed=6138,quality='balanced',wind=[0,0],far=false,heatHaze=false,carry
+}={}){
+  if(!outdoorPresets.includes(preset))throw RangeError('Unknown outdoor preset')
+  if(!Number.isInteger(seed))throw TypeError('Expected an integer seed')
+  vector(wind,2,'wind')
+  const kit=workshop(seed),{object,rand}=kit
+  const hand=preset==='torch',bowl=preset==='brazier',arrow=preset==='arrow'
+  const straw=preset==='thatch',ash=preset==='embers',spent=ash||preset==='charcoal'
+  const profile=hand||arrow||straw?'torch':bowl?'brazier':spent?'embers':'campfire'
+  const root=kit.group(),ports=[],center=new Vector3(),previous=new Vector3()
+  const height=hand?.63:arrow?.29:bowl?.95:straw?.7:spent?.48:1.31
+  const width=hand?.35:arrow?.15:bowl?.78:spent?.83:1.11
+  let fire,logs,cloth,move,trail,drift,spread,bed,disposed=false
+  function dispose(){
+    if(disposed)return
+    disposed=true
+    fire?.dispose()
+    kit.dispose()
+  }
+  try{
+    let mount=root
+    if(hand){
+      if(far){
+        kit.cylinder(root,kit.surface(0x71442b),0,.36,0,.053,.023,.72,6)
+        mount=kit.group(root,0,.69,0)
+      }else{
+        const fixture=torch(kit,'torch')
+        mount=fixture.mount
+        cloth=fixture.animate
+        batchRigid(kit,object,[root,mount])
+        for(const child of object.children.slice())if(child!==root)root.add(child)
+      }
+    }else if(arrow){
+      move=projectile(kit,root,far)
+      trail=await wake(kit,renderer,far,wind)
+    }else if(straw){
+      spread=roof(kit,ports,far)
+    }else{
+      if(bowl)basket(kit,far)
+      const y=bowl?.244:0,r=bowl?.294:.485
+      root.position.y=y+.062
+      if(far){
+        const m=kit.surface(0x29211c,.9,0,{emissive:0xff3605})
+        bed=kit.cylinder(object,m,0,y+.066,0,r*.78,r,.132,9)
+      }else{
+        const noise=periodic(64,seed)
+        const grain=kit.map(pixels(128,(u,v,c)=>{
+          const w=noise(u*23,v*8)
+          c[0]=c[1]=c[2]=16+73*w+29*rand()-33*(Math.abs(w-.5)<.055)
+        }),128,128)
+        await prepareCarbon(kit,renderer,quality,grain)
+        logs=hearth(kit,object,{y,radius:r,spent,logs:spent?4:5})
+      }
+      if(ash)drift=flakes(kit,wind,far)
+    }
+    const bonfire=preset==='bonfire'
+    fire=await createFire({renderer,preset:profile,seed,quality:far?'preview':quality,
+      ports:straw?ports:undefined,width,height,wind,particles:!far&&!arrow,
+      coldStart:bowl||bonfire,smoke:straw?.43:undefined})
+    mount.add(fire.object)
+    fire.state.instantWind=true
+    const light=fire.light
+    const shimmer=heatHaze&&!far?haze(kit,mount,height):null
+    const patch={wind:[0,0],intensity:1}
+    const state={time:0,fuel:1,settled:0,power:0}
+    function path(t,out){
+      if(carry)carry(t,out)
+      else out.set(.53*Math.sin(1.71*t),.91+.044*Math.sin(8.55*t),.14*Math.sin(3.42*t))
+    }
+    function update(t){
+      if(disposed)return state
+      state.time=number(t,'time',0)
+      let vx=0,vz=0
+      if(hand){
+        path(t,root.position)
+        path(Math.max(0,t-.09),previous)
+        vx=(root.position.x-previous.x)/.09
+        vz=(root.position.z-previous.z)/.09
+        root.rotation.z=-.106*vx
+        mount.rotation.z=-root.rotation.z
+      }
+      if(arrow){
+        move(t)
+        trail(t)
+        vx=6*(1-smooth(impact,impact+.17,t))
+      }
+      drift?.(t)
+      const coverage=straw?spread(t,center):1
+      if(straw)fire.setPorts(ports)
+      const fuel=state.fuel=bonfire?1-smooth(1,18,t):spent?1-smooth(1,46,t):1
+      patch.intensity=bonfire?smooth(.012,.43,fuel):spent?fuel:arrow?.74+.26*smooth(impact,impact+.21,t):1
+      patch.wind[0]=wind[0]-vx*2.15
+      patch.wind[1]=wind[1]-vz*2.15
+      fire.set(patch)
+      const f=fire.update(t)
+      const glow=bonfire||bowl?smooth(0,.15,t)*(.34+.66*fuel):f.power
+      state.power=f.power*coverage
+      cloth?.(t,f.power,fuel,glow)
+      if(logs){
+        kit.carbon.respond(f,logs.radius,width)
+        logs.update(t,glow,spent?1:fuel)
+        state.settled=logs.settled
+      }
+      if(bed)bed.material.emissiveIntensity=glow*.52
+      const pulse=.94+.043*Math.sin(7*t+seed)+.024*Math.sin(12.7*t)
+      const hot=spent?0:f.power
+      light.color.setRGB(1,.056+.21*hot*pulse,.007+.034*hot)
+      light.position.copy(center)
+      light.position.x+=width*(f.center?.x??0)*.55+height*f.draftX*.21
+      light.position.z+=width*(f.center?.z??0)*.55+height*f.draftZ*.21
+      light.position.y+=height*(.13+.21*hot+.18*(f.center?.y??0))
+      light.intensity=(light.intensity*(straw?coverage*4:1)+(bonfire||bowl?.23*glow:spent?.14*glow:0))*pulse
+      shimmer?.(t,light,state.power)
+      return state
+    }
+    update(0)
+    return {object,fire,light,preset,state,update,dispose}
+  }catch(error){dispose();throw error}
+}
