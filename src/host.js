@@ -233,18 +233,19 @@ export function createFireModule({
     if (!weather || typeof effect.set !== 'function') return
 
     let changed = false
+    let nextLastWindX = lastWindX, nextLastWindZ = lastWindZ, nextLastDamp = lastDamp
     const windSupported = effectKind !== 'generic' &&
       (effectKind !== 'metalwork' || typeof effect.fire?.set === 'function')
     if (windSupported) {
       if (nextWind && (nextWind[0] !== lastWindX || nextWind[1] !== lastWindZ)) {
         patch.wind = windValue
-        lastWindX = nextWind[0]
-        lastWindZ = nextWind[1]
+        nextLastWindX = nextWind[0]
+        nextLastWindZ = nextWind[1]
         changed = true
       } else if (!nextWind && finite(lastWindX)) {
         windValue[0] = windValue[1] = 0
         patch.wind = windValue
-        lastWindX = lastWindZ = NaN
+        nextLastWindX = nextLastWindZ = NaN
         changed = true
       }
     }
@@ -257,20 +258,23 @@ export function createFireModule({
       if (effectKind === 'area') patch.rain = damp
       else if (effectKind === 'lava' || effectKind === 'metalwork') patch.cooling = damp
       if (patch.rain !== undefined || patch.cooling !== undefined) {
-        lastDamp = damp
+        nextLastDamp = damp
         changed = true
       }
-    } else if (damp === 0 && finite(lastDamp)) {
+    } else if ((damp === 0 || damp === undefined) && finite(lastDamp)) {
       if (effectKind === 'area') patch.rain = 0
       else if (effectKind === 'lava' || effectKind === 'metalwork') patch.cooling = 0
       if (patch.rain !== undefined || patch.cooling !== undefined) {
-        lastDamp = NaN
+        nextLastDamp = NaN
         changed = true
       }
     }
     if (changed) {
       try {
         effect.set(patch)
+        lastWindX = nextLastWindX
+        lastWindZ = nextLastWindZ
+        lastDamp = nextLastDamp
       } finally {
         delete patch.wind
         delete patch.rain

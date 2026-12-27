@@ -26,7 +26,8 @@ const readme=['# FireyJS',pkg.description,quick.trim(),
   '[Rendering notes and references](docs/design.md) · [MIT](LICENSE)',
   'All thermal, combustion and propulsion values are artistic controls for real-time graphics.'].join('\n\n')
 await writeFile(resolve(stage,'README.md'),readme+'\n')
-const [packed]=JSON.parse(npm(['pack','--pack-destination',resolve('releases'),'--json'],stage))
+const rawPacked=JSON.parse(npm(['pack','--pack-destination',resolve('releases'),'--json'],stage))
+const packed=Array.isArray(rawPacked)?rawPacked[0]:(rawPacked.files?rawPacked:Object.values(rawPacked)[0])
 assert.equal(packed.version,pkg.version)
 assert.ok(packed.files.every(({path})=>/^(src\/[^/]+\.(js|d\.ts)|src\/(charcoal|steel)\.webp|docs\/[^/]+\.md|README\.md|LICENSE|package\.json)$/.test(path)))
 assert.ok(packed.files.some(({path})=>path==='src/index.js'))

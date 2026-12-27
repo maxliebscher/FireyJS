@@ -140,6 +140,28 @@ test('unsupported weather fields are filtered for effects that have no internal 
   module.init({signals})
   module.update({signals})
   assert.deepEqual(stub.setCalls, [{cooling: .4}])
+  signals.set('rainIntensity', undefined)
+  signals.set('wetness', undefined)
+  signals.set('snowIntensity', undefined)
+  module.update({signals, time: 2})
+  assert.deepEqual(stub.setCalls, [{cooling: .4}, {cooling: 0}])
+  module.dispose()
+})
+
+test('failed effect.set does not poison cached weather transitions', () => {
+  const stub = fakeEffect('area')
+  let failOnce = true
+  const originalSet = stub.effect.set
+  stub.effect.set = options => {
+    if (failOnce) { failOnce = false; throw new Error('transient') }
+    return originalSet(options)
+  }
+  const signals = signalsWith({time: 1, rainIntensity: .6})
+  const module = createFireModule({effect: stub.effect, id: 'retry-rain'})
+  module.init({signals})
+  assert.throws(() => module.update({signals, time: 1}), /transient/)
+  module.update({signals, time: 2})
+  assert.deepEqual(stub.setCalls, [{rain: .6}])
   module.dispose()
 })
 
