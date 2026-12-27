@@ -1,4 +1,5 @@
 import { woodland } from '../src/woodland.js'
+import { pixels } from '../src/workshop.js'
 import { random } from '../src/math.js'
 import * as T from 'three'
 import { createOutdoorFire, outdoorPresets } from 'fireyjs/outdoor'
@@ -43,6 +44,21 @@ moon.position.set(-5,5,2.4)
 scene.add(moon)
 
 scene.add(woodland().object)
+// A small forward-scattering halo for this direct-to-canvas example.
+// Keep it out of the effect so HDR hosts can use their own bloom.
+const diffusion=new T.DataTexture(pixels(128,(u,v,c)=>{
+  const radius=Math.hypot(u-.5,v-.5)*2
+  c[0]=255;c[1]=111;c[2]=34
+  c[3]=255*Math.exp(-4.3*radius*radius)*Math.max(0,1-radius)
+}),128,128)
+diffusion.magFilter=T.LinearFilter
+diffusion.needsUpdate=true
+const halos=Array.from({length:3},()=>{
+  const halo=new T.Sprite(new T.SpriteMaterial({map:diffusion,blending:T.AdditiveBlending,depthWrite:false,transparent:true}))
+  halo.renderOrder=10
+  scene.add(halo)
+  return halo
+})
 const names=['night',...outdoorPresets]
 const labels=['Night clearing','Carried torch','Iron brazier','Bonfire','Burning arrow','Thatch','Windblown ash','Charcoal']
 const [preset,view,far,haze,cost,play,clock,time,wind]=
@@ -65,7 +81,17 @@ function draw(){
   if(!ready)return
   const key=preset.value,night=key==='night',arrow=key==='arrow'
   air[0]=wind.valueAsNumber
-  for(let i=0;i<effects.length;i++)effects[i].update(seconds)
+  for(let i=0;i<halos.length;i++){
+    const halo=halos[i],effect=effects[i]
+    halo.visible=!!effect&&!far.checked
+    if(!effect)continue
+    effect.update(seconds)
+    effect.light.getWorldPosition(halo.position)
+    const power=effect.light.intensity
+    const width=Math.sqrt(power)
+    halo.scale.setScalar(Math.min(3.1,.37+.86*width))
+    halo.material.opacity=Math.min(.37,.154*width)
+  }
   const close=view.selectedIndex===1
   const distance=view.selectedIndex===2?10:night?(close?2.2:5.2):key==='thatch'?(close?2.16:5.25):close?(arrow?.83:1.75):3.1
   target.set(0,key==='torch'?1.5:key==='brazier'?.66:night?.56:.4,0)

@@ -122,9 +122,9 @@ function sheaves(kit,root,straw,samples,far){
       }
       e[k+13]+=j%count%7===0?.043:.005
       if(heat<.002||progress===1){
-        for(let a=0;a<3;a++)e[k+a]=0
+        for(let a=0;a<12;a++)e[k+a]*=.0001
       }
-      if(progress===1)for(let a=0;a<3;a++)m[k+4+a]=0
+      if(progress===1)for(let a=0;a<3;a++)m[k+4+a]=rest[k+4+a]*.0001
       else for(let a=0;a<3;a++)m[k+4+a]=rest[k+4+a]
     }
   }

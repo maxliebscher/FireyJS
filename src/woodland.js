@@ -74,7 +74,15 @@ export function woodland(seed=427){
   })
   const leaves=kit.surface(0x607855,.92,0,{map:bough(kit),alphaTest:.28,side:DoubleSide,alphaToCoverage:true})
   const axis=new Vector3(1,0,0),twist=new Quaternion(),dir=new Vector3()
-  kit.instances(object,new PlaneGeometry(),leaves,trees.length*74,(o,i,c)=>{
+  // Fold the nearest cards about their central branch. End-on views
+  // then show the hanging tips instead of a line through the crown.
+  const spray=new PlaneGeometry(1,1,2,2),points=spray.attributes.position
+  for(let i=0;i<points.count;i++){
+    const u=points.getX(i)+.5
+    points.setZ(i,.17*Math.abs(points.getY(i))-.092*Math.sin(Math.PI*u))
+  }
+  spray.computeVertexNormals()
+  function place(o,i,c){
     const {x,z,h,bare,phase,r}=trees[Math.floor(i/74)]
     const t=(i%74+rand())/74,a=phase+i*2.4+rand()*.73
     const length=h*(.032+.227*(1-t)**.82)*(.73+.38*rand())
@@ -83,7 +91,10 @@ export function woodland(seed=427){
     o.quaternion.setFromUnitVectors(axis,dir).multiply(twist.setFromAxisAngle(axis,rand()*TAU))
     o.scale.set(length,length*.77,1)
     c.multiplyScalar(.34+.68*rand())
-  })
+  }
+  const near=9*74
+  kit.instances(object,spray,leaves,near,place)
+  kit.instances(object,new PlaneGeometry(),leaves,trees.length*74-near,(o,i,c)=>place(o,i+near,c))
   const granite=kit.map(pixels(128,(u,v,c)=>{
     const a=51+93*noise(u*8,v*8)+57*noise(u*32,v*32)+54*rand()
     c[0]=a;c[1]=a*.98;c[2]=a*.97
@@ -124,7 +135,7 @@ function litter(kit,contacts){
     const grain=dirt(11*x,11*z),clump=dirt(x*1.8,z*1.8)
     const lane=Math.abs(x-.42*Math.sin(z*1.7)+grain*.077)
     const track=Math.exp(-90*(lane-.64)**2)
-    const a=32+49*grain+76*clump+62*rand()+track*48
+    const a=32+49*grain+76*clump+62*rand()+track*76
     c[0]=a;c[1]=a*(.79+.1*clump);c[2]=a*(.53+.18*grain)
   }),1536,1536)
   const {data,width}=floor.image
