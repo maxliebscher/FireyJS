@@ -28,6 +28,14 @@
 
 FireyJS is a collection of real-time effects, fixtures and material models for Three.js and FeldenEngine. Use a single flame in your scene, fit a plume to your own nozzle or give fire a patch of ground to spread across. Your application owns the camera, renderer and clock.
 
+## Outdoor fires
+
+[Open the night clearing](https://maxliebscher.github.io/FireyJS/examples/outdoor.html) · [Typed API and capture timing](docs/rendering.md#outdoor-fires)
+
+![Close, eye-level and distant views of the torch, iron basket, bonfire, arrow, thatch, ash and charcoal](docs/media/outdoor.webp)
+
+Scrub the timeline to follow a burning arrow into the ground, watch a roof catch or see two log supports collapse. Compare the far models from the same camera and switch heat haze on over the detailed fires.
+
 ## Fire gallery
 
 Every picture opens a live scene. Press **G** to browse the full set in the lab, **H** to hide the console and **M** for synthesized stereo sound. The trailer includes bright welding flashes.
