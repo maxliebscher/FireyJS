@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.js",
     "./flow": "./src/flow.js",
+    "./outdoor": "./src/outdoor.js",
     "./fire": "./src/fire.js",
     "./fixtures": "./src/fixtures.js",
     "./chimney": "./src/chimney.js",

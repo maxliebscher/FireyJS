@@ -6,7 +6,7 @@ import { batchRigid } from './batch.js'
 import { hearth, prepareCarbon } from './charcoal.js'
 import { torch } from './hearths.js'
 import { makeCloud } from './particles.js'
-import { clamp, number, periodic, smooth, TAU, vector } from './math.js'
+import { number, periodic, smooth, TAU, vector } from './math.js'
 
 export const outdoorPresets=Object.freeze(['torch','brazier','bonfire','arrow','thatch','embers','charcoal'])
 
@@ -30,7 +30,7 @@ function basket(kit,far){
 // Precompute arrival times once with the same neighbour heat transfer as
 // mesh ignition. Each bundle then has a local fuel clock on arbitrary seeks.
 function roof(kit,ports,far){
-  const samples=[],materials=[],n=far?6:14
+  const samples=[],n=40,cols=10
   const root=kit.group(kit.object,0,.36,0)
   root.rotation.x=.52
   const noise=periodic(64,kit.seed)
@@ -45,44 +45,63 @@ function roof(kit,ports,far){
     kit.box(root,beam,x,-.074,0,.082,.062,1.19)
   }
   batchRigid(kit,kit.object)
+  const slots=far?cols:n
   for(let i=0;i<n;i++){
-    const x=1.96*((i+.5)/n-.5),z=(kit.rand()-.5)*.126
-    const mat=kit.own(straw.clone())
-    materials.push(mat)
-    mat.emissiveMap=map
-    const bundle=kit.group(root,x,0,0)
-    kit.box(bundle,mat,0,0,0,1.97/n,.106,1.26)
-    if(!far){
-      for(let j=0;j<21;j++){
-        const stalk=kit.box(bundle,mat,(kit.rand()-.5)*.135,.053+kit.rand()*.022,kit.rand()*.06,.009+kit.rand()*.012,.025,1.14+kit.rand()*.23)
-        stalk.rotation.y=(kit.rand()-.5)*.044
-      }
-      batchRigid(kit,bundle)
-    }
-    const position=[x,.076,z]
-    samples.push({position,temperature:+(i===0),threshold:1.75/n,fuel:3.6+kit.rand(),radius:.1})
-    ports.push({position:root.localToWorld(bundle.position.clone().set(...position)).toArray(),
-      width:3.5/n,height:.52+.31*kit.rand(),depth:.62,phase:37*kit.rand(),tilt:[0,0],gain:0})
+    const x=(i%cols-4.5)*.196,z=(Math.floor(i/cols)-1.5)*.314
+    const position=[x+.056*(kit.rand()-.5),.067,z+.056*(kit.rand()-.5)]
+    samples.push({position,temperature:+(i===20),threshold:.19+.14*kit.rand(),fuel:3+kit.rand(),x,z})
+    const point=root.localToWorld(new Vector3(...position))
+    const port={position:point.toArray(),width:.51,height:.34+.58*kit.rand(),
+      depth:far?.87:.5,phase:37*kit.rand(),tilt:[(kit.rand()-.5)*.51,(kit.rand()-.5)*.34],gain:0}
+    if(i<slots)ports.push(port)
+    samples[i].world=point
   }
-  const ignition=createIgnition(root,samples,{reach:3.6/n})
+  const ignition=createIgnition(root,samples,{reach:.437})
   const start=new Float64Array(n).fill(Infinity)
   for(let tick=0;tick<600;tick++){
     for(let i=0;i<n;i++)if(ignition.points[i].power&&start[i]===Infinity)start[i]=tick/60
     ignition.step(1/60)
   }
+  const count=far?1:13
+  const bundles=kit.instances(root,new BoxGeometry(),straw,n*count,(o,j)=>{
+    const {x,z}=samples[Math.floor(j/count)]
+    o.position.set(x,0,z)
+    o.scale.set(.196,.106,.314)
+    if(j%count){
+      o.position.set(x+(kit.rand()-.5)*.19,.053+kit.rand()*.022,z+kit.rand()*.03)
+      o.scale.set(.009+kit.rand()*.014,.024,.293+kit.rand()*.09)
+      o.rotation.y=(kit.rand()-.5)*.064
+    }
+  })
+  const color=straw.color.clone()
   return (t,center)=>{
     let sum=0
     center.setScalar(0)
+    if(far)for(let i=0;i<cols;i++){
+      const p=ports[i]
+      p.gain=p.position[1]=p.position[2]=0
+    }
     for(let i=0;i<n;i++){
-      const age=t-start[i],p=ports[i],m=materials[i]
-      const gain=p.gain=smooth(0,.39,age)*(1-smooth(2,samples[i].fuel,age))
-      m.color.copy(straw.color).multiplyScalar(1-.963*smooth(0,1.54,age))
-      m.emissive.setRGB(.16,.014,.001).multiplyScalar(gain)
-      center.x+=p.position[0]*gain
-      center.y+=p.position[1]*gain
-      center.z+=p.position[2]*gain
+      const age=t-start[i],p=ports[i%slots],{world,fuel}=samples[i]
+      const feed=.71+.19*Math.sin(5.3*t+p.phase)+.1*Math.sin(t*7.9+i)
+      const gain=feed*smooth(0,.44,age)*(1-smooth(1.29,fuel,age))
+      const char=1-.96*smooth(0,1.43,age)
+      color.setRGB(char+.34*gain,char,char)
+      for(let j=0;j<count;j++)bundles.setColorAt(i*count+j,color)
+      if(far){
+        // Collapse rows into a single moving port per column.
+        if(gain>0){
+          const w=gain/(p.gain+gain)
+          p.position[1]+=(world.y-p.position[1])*w
+          p.position[2]+=(world.z-p.position[2])*w
+        }
+        p.gain+=gain
+      }else p.gain=gain
+      center.addScaledVector(world,gain)
       sum+=gain
     }
+    if(far)for(let i=0;i<cols;i++)ports[i].gain=Math.min(1.44,.68*ports[i].gain)
+    bundles.instanceColor.needsUpdate=true
     center.multiplyScalar(1/Math.max(.001,sum))
     return sum/n
   }
@@ -138,7 +157,7 @@ async function wake(kit,renderer,far,wind){
     const dt=t-impact
     for(let i=0;i<n;i++){
       const a=samples[i*3],b=samples[i*3+1],phi=samples[i*3+2]*TAU
-      const age=(i+a)*.42/n,then=t-age
+      const age=((t/.42+(i+a)/n)%1)*.42,then=t-age
       if(then>=0&&then<impact){
         const x=6*(then-impact)+age*(wind[0]*.37+b),y=altitude(then)+age*(a+.28)
         const z=age*(wind[1]*.37+.24*Math.cos(phi))
@@ -153,8 +172,11 @@ async function wake(kit,renderer,far,wind){
   }
 }
 
-function flakes(kit,wind,far){
-  const n=far?14:135,o=new Object3D()
+async function flakes(kit,wind,far,renderer){
+  const sparks=await makeCloud({renderer,capacity:far?5:35})
+  kit.own(sparks)
+  kit.object.add(sparks.mesh)
+  const n=far?14:104,o=new Object3D()
   const ash=kit.instances(kit.object,new BoxGeometry(),kit.surface(0xd2c7af),n,(_,i,c)=>c.multiplyScalar(.52+kit.rand()))
   const samples=Float32Array.from({length:n*4},kit.rand)
   ash.frustumCulled=false
@@ -164,11 +186,18 @@ function flakes(kit,wind,far){
       const age=(t/(1.7+c*2)+a)%1,lift=age*(1-age)
       o.position.set((b-.5)*.62+age*wind[0]+.13*Math.sin(t*3+a*31),.064+lift*(1+4*c),
         (d-.5)*.58+age*wind[1]+.11*Math.sin(t*2+b*31))
+      if(i%3===0&&age<.7){
+        const {x,y,z}=o.position
+        const heat=(1-age/.7)*smooth(0,.064,age)
+        sparks.put(x,y,z,x-wind[0]*.013,y-.022,z-wind[1]*.013,.009,.009,
+          6,1.52*heat,.083,heat,age,d)
+      }
       o.rotation.set(t*4+a*31,b*63,t*(2+5*d))
       o.scale.set(.024,.003,.031).multiplyScalar(lift*(2+4*d))
       o.updateMatrix()
       ash.setMatrixAt(i,o.matrix)
     }
+    sparks.commit()
     ash.instanceMatrix.needsUpdate=true
   }
 }
@@ -182,11 +211,11 @@ export async function createOutdoorFire({
   const kit=workshop(seed),{object,rand}=kit
   const hand=preset==='torch',bowl=preset==='brazier',arrow=preset==='arrow'
   const straw=preset==='thatch',ash=preset==='embers',spent=ash||preset==='charcoal'
-  const profile=hand||arrow||straw?'torch':bowl?'brazier':spent?'embers':'campfire'
+  const profile=hand||arrow?'torch':bowl?'brazier':spent?'embers':'campfire'
   const root=kit.group(),ports=[],center=new Vector3(),previous=new Vector3()
   const height=hand?.63:arrow?.29:bowl?.95:straw?.7:spent?.48:1.31
   const width=hand?.35:arrow?.15:bowl?.78:spent?.83:1.11
-  let fire,logs,cloth,move,trail,drift,spread,bed,disposed=false
+  let fire,logs,pile,cloth,move,trail,drift,spread,bed,disposed=false
   function dispose(){
     if(disposed)return
     disposed=true
@@ -216,20 +245,26 @@ export async function createOutdoorFire({
       const y=bowl?.244:0,r=bowl?.294:.485
       root.position.y=y+.062
       if(far){
-        const m=kit.surface(0x251e19,.9,0,{emissive:0xff3704})
-        bed=kit.instances(object,new DodecahedronGeometry(),m,16,(o,i)=>{
+        const noise=periodic(16,seed)
+        const map=kit.map(pixels(32,(u,v,c)=>{
+          const heat=smooth(.32,.68,noise(u*16,v*16))
+          c[0]=c[1]=c[2]=255*heat
+        }),32,32)
+        const m=kit.surface(0x251e19,.9,0,{emissive:0xff3704,emissiveMap:map})
+        pile=kit.group(object,0,y,0)
+        bed=kit.instances(pile,new DodecahedronGeometry(),m,16,(o,i)=>{
           const a=i*2.4,d=r*.75*Math.sqrt(i/16)
-          o.position.set(d*Math.cos(a),y+.052,d*Math.sin(a))
+          o.position.set(d*Math.cos(a),.052,d*Math.sin(a))
           o.rotation.y=a
           o.scale.set(r*.39,.062,r*(.19+.23*rand()))
         })
         const crust=kit.surface(0x241d1c)
         for(let i=0;i<3;i++){
-          const log=kit.box(object,crust,0,y+.109+.036*i,0,r*1.52,.083,.108)
+          const log=kit.box(pile,crust,0,.101+.039*i,0,r*1.52,.083,.108)
           log.rotation.y=i*1.91
           log.rotation.z=.14*rand()
         }
-        batchRigid(kit,object,[root])
+        batchRigid(kit,pile)
       }else{
         const noise=periodic(64,seed)
         const grain=kit.map(pixels(128,(u,v,c)=>{
@@ -239,7 +274,7 @@ export async function createOutdoorFire({
         await prepareCarbon(kit,renderer,quality,grain)
         logs=hearth(kit,object,{y,radius:r,spent,logs:spent?4:5})
       }
-      if(ash)drift=flakes(kit,wind,far)
+      if(ash)drift=await flakes(kit,wind,far,renderer)
     }
     const bonfire=preset==='bonfire'
     fire=await createFire({renderer,preset:profile,seed,quality:far?'preview':quality,
@@ -291,15 +326,21 @@ export async function createOutdoorFire({
         logs.update(t,glow,spent?1:fuel)
         state.settled=logs.settled
       }
-      if(bed)bed.material.emissiveIntensity=glow*.31
+      if(bed){
+        bed.material.emissiveIntensity=glow*.41
+        if(bonfire)pile.scale.y=.48+.52*fuel
+      }
       const pulse=.94+.043*Math.sin(7*t+seed)+.024*Math.sin(12.7*t)
       const hot=spent?0:f.power
+      const source=hot||spent?f.center:null
       light.color.setRGB(1,.056+.21*hot*pulse,.007+.034*hot)
       light.position.copy(center)
-      light.position.x+=width*(f.center?.x??0)*.55+height*f.draftX*.21
-      light.position.z+=width*(f.center?.z??0)*.55+height*f.draftZ*.21
-      light.position.y+=height*(.13+.21*hot+.18*(f.center?.y??0))
-      light.intensity=(light.intensity*(straw?coverage*4:1)+(bonfire||bowl?.23*glow:spent?.14*glow:0))*pulse
+      light.position.x+=width*(source?.x??0)*.55+height*f.draftX*.21
+      light.position.z+=width*(source?.z??0)*.55+height*f.draftZ*.21
+      light.position.y+=height*(.13+.21*hot+.18*(source?.y??0))
+      const flame=straw?coverage*4*f.radiance:light.intensity
+      const coal=bonfire||bowl?.23*glow:spent?.14*glow:0
+      light.intensity=(flame+coal)*pulse
       shimmer?.(t,light,state.power)
       return state
     }
