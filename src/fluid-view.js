@@ -121,7 +121,13 @@ void main(){
     float soot=suspension*(1.-burning)*smoothstep(.025,.16,suspension)*(.27+3.1*aged);
     vec3 l=field(illumination,q).xyz;
     vec3 scatter=vec3(.009,.006,.005)*l.y+vec3(.135,.021,.002)*l.x*l.z*(1.-.76*aged);
-    float extinction=soot*(42.*growth*growth);
+    // Gate the first soot by folds transported with the gas, so the
+    // starting vortex never reads as one opaque sphere.
+    float young=1.-smoothstep(.25,1.,growth);
+    float threads=smoothstep(-.04,.27,fold+.08*sin(q.x+q.z));
+    float extinction=soot*42.*growth*growth*mix(1.,.04+.96*threads,young);
+    burning*=mix(1.,.14+.86*threads,young);
+    hot*=smoothstep(.08,.56,growth);
     float fire=burning*(10.+26.*hot);
     float density=extinction+fire;
     float opacity=1.-exp(-density*ds*fade);

@@ -110,7 +110,7 @@ export async function launch(){
   function draw(steps){
     time+=steps*dt
     fire.update(steps*dt)
-    view.growth=.38+.62*T.MathUtils.smoothstep(time,0,vehicle?1.65:tree?.65:1.3)
+    view.growth=.08+.92*T.MathUtils.smoothstep(time,0,vehicle?1.65:tree?.65:1.3)
     animate?.(time)
     light(time)
     emit(time)

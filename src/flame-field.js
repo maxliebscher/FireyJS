@@ -172,6 +172,9 @@ const wood = `
   float mixture=parcel.r*(1.0+.937*curl.w+.519*folds.w+.47*roll.w);
   float oxygen=parcel.g+.257*roll.w+.126*curl.y+.071*folds.x;
   float bottom=smoothstep(.0,.072,v+.027*curl.x);
+  // Expose separate vent tips before the sheet fills out.
+  float catchUp=1.0-smoothstep(.08,.94,fyY.w);
+  bottom=bottom*(1.0-catchUp*(1.0-smoothstep(-.17,.23,curl.w+roll.y+.42*folds.z)));
   float gate=bottom*(1.0-smoothstep(.786,.985,v))*(1.0-smoothstep(.729,.989,length(xz)));
   // Integrate a narrow reaction layer between consecutive scalar
   // samples. The difference of the antiderivatives also covers crossings

@@ -84,6 +84,10 @@ const smoke = softContact => `
     soft=mix(thread,soft,smoothstep(.32,.89,age));
     billow=mix(.85+fold.w*.44,billow,age);
   }
+  if(phase>=0.0){
+    float strand=p.x+eddy.y*.76+fold.x*.22;
+    soft=soft*mix(.19+1.47*exp(-strand*strand*8.0),1.0,smoothstep(.04,.31,age));
+  }
   float opacity=1.0-exp(-detail.w*soft*billow*1.17);
   ${softContact?`
   float opaque=fySoft.x/(1.0-fyDepth.x*(1.0-fySoft.x/fySoft.y));
@@ -447,7 +451,11 @@ export async function createParticles({renderer, seed, profile, tier, preset,spa
         const draft=air.over(travel)
         const carry=cutPower*(1-smooth(travel,travel+.4,since))*(1-smooth(.92,2.1,since))
         const sent=state.supply==null?power:state.supply*jetSupply(preset,t-travel-.218)
-        const fresh=sent*smooth(travel*.63,travel*.63+.25,relit)
+        // A parcel cannot predate ignition. The first fuel produces
+        // narrow filaments which unravel on their own travel clock.
+        const born=relit-travel
+        const fresh=sent*(coals?smooth(.045,.34,born):smooth(travel*.63,travel*.63+.25,relit))
+        const thread=coals?(1-smooth(.16,.88,born))*(1-smooth(.18,.57,age)):0
         const amount=soot*p.gain*Math.max(carry,fresh)
         if (amount <= .001) continue
         const near = kind==='wick'||kind==='arc'
@@ -474,7 +482,7 @@ export async function createParticles({renderer, seed, profile, tier, preset,spa
         const shade = near?.35:wild?.058:coals?.081:.14
         const roll=.86+.28*Math.sin((t-travel)*2.12+turn*.28)
         const alpha = smooth(0,coals?.139:.18,age)*(1-smooth(.32,1,age))*amount*(wild?.91:coals?.71*roll:.64)/tier.particles
-        vapor.put(x-lag,y,z,x-lag,y,z,width,width*(1.12+d*.44),
+        vapor.put(x-lag,y,z,x-lag,y,z,width*(1-.69*thread),width*(1.12+d*.44+.38*thread),
           shade+warm*.54,shade*1.06+warm*.14,shade*1.17+warm*.031,alpha,age,a*10+.618*(epoch%91+91))
       }
     }
