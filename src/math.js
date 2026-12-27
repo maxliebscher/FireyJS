@@ -5,13 +5,16 @@ export function smooth(a, b, x) {
   const t = clamp((x - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
+export function sampleRandom(seed) {
+  let x = Math.imul(seed ^ (seed >>> 15), seed | 1)
+  x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+  return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+}
 export function random(seed) {
   let s = seed >>> 0
   return () => {
     s = (s + 0x6d2b79f5) | 0
-    let x = Math.imul(s ^ (s >>> 15), s | 1)
-    x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+    return sampleRandom(s)
   }
 }
 export function number(x, name, min = -Infinity, max = Infinity) {

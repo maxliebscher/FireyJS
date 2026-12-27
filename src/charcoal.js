@@ -87,9 +87,10 @@ function reliefHeight(map){
 
 // A single PBR carbon surface for the whole bed. Keep the host light,
 // shadows, bump mapping, IBL and material output transform intact.
-export async function prepareCarbon(kit,renderer,quality='balanced'){
+export async function prepareCarbon(kit,renderer,quality='balanced',grain){
   let texture
-  if(typeof document!=='undefined'){
+  if(grain)texture=grain
+  else if(typeof document!=='undefined'){
     const url=new URL('./charcoal.webp',import.meta.url)
     texture=kit.own(await new TextureLoader().loadAsync(url.href))
     texture.wrapS=texture.wrapT=RepeatWrapping
@@ -137,7 +138,7 @@ export async function prepareCarbon(kit,renderer,quality='balanced'){
     const heat=fracture?fracture.strength*Math.exp(-4.83*(time-fracture.time)):0
     fyKnot.set(scale*(fracture?.x??0),scale*(fracture?.z??0),heat,radiance)
   }
-  kit.carbon={material,fyHeat,quality,recess:reliefHeight(texture),respond}
+  kit.carbon={material,fyHeat,quality,recess:grain?()=>0:reliefHeight(texture),respond}
 }
 
 function patch(){
@@ -397,6 +398,7 @@ export function hearth(kit,parent,{radius=.48,y=0,logs=5,heat=1,spent=false}={})
   const axisNow=new Vector3(),settle=new Quaternion()
   const rear=.286+.074*rand(),front=.515+.081*rand()
   let previous=-1,settled=0
+  const support=(z,back,near)=>back+(near-back)*clamp(.5+z*1.49)
   function update(time,power=1,remaining=1){
     const left=Math.sqrt(clamp(remaining)),fall=1-left
     // Fuel is the clock for both supports. A pocket yields quickly,
@@ -415,13 +417,12 @@ export function hearth(kit,parent,{radius=.48,y=0,logs=5,heat=1,spent=false}={})
     // The bottom pair can roll independently. The top pieces follow both
     // heights, so a change of slope does not bend the wood on a seek.
     const back=radial+.156*(fall-dropA),near=radial+.133*(fall-dropB)
-    const support=z=>back+(near-back)*clamp(.5+z*1.49)
     for(const {log,origin,axis,rest,half,roll} of parts){
       const f=clamp(.5+origin.z*1.49/radius)
       const r=back+(near-back)*f
       const center=origin.y-radius*.084
-      const ya=(center-axis.y*half)*support((origin.z-axis.z*half)/radius)
-      const yb=(center+axis.y*half)*support((origin.z+axis.z*half)/radius)
+      const ya=(center-axis.y*half)*support((origin.z-axis.z*half)/radius,back,near)
+      const yb=(center+axis.y*half)*support((origin.z+axis.z*half)/radius,back,near)
       axisNow.set(axis.x*long,(yb-ya)/Math.max(.0001,half*2),axis.z*long)
       const turn=roll*((1-f)*dropA+f*dropB)
       const travel=turn*radius*.114*r

@@ -82,8 +82,8 @@ export async function createFire({
   const jet=profile.kind==='jet',magic=profile.kind==='magic'
   const decay=profile.kind==='arc'?.106:wood?.532:preset==='lighter'?.109:wick?.238:profile.kind==='gas'?.145:.35
   const buildup=rocket?(preset==='afterburner'?.78:preset==='hall'?.774:preset==='vacuum'?.51:.48):
-    profile.kind==='arc'?.048:wood?.468:wick?.215:profile.kind==='gas'?.131:.27
-  const preheat=preset==='lighter'?.107:0
+    profile.kind==='arc'?.048:wood?.69:wick?.215:profile.kind==='gas'?.131:.27
+  const preheat=wood?.066:preset==='lighter'?.107:0
   let from=bornCold?0:1,cutPower=0,staggered=false
   function envelope(t){
     if(state.lit)return from+(1-from)*smooth(preheat,buildup,t-onAt)
@@ -203,7 +203,7 @@ export async function createFire({
       staggered=state.frontAge<.851
     }
     const base=state.lit?-1:smooth(0,decay,since)*(wood?.67:.47)-.13
-    const tip=state.lit&&relit<buildup?.058+1.12*(from+(1-from)*smooth(0,buildup,relit)):2
+    const tip=state.lit&&relit<buildup?.058+1.12*(from+(1-from)*smooth(preheat,buildup,relit)):2
     const style=profile.kind==='wick'?(preset==='match'?1.36:preset==='lighter'?.77:preset==='lamp'?.21:.35):
       profile.kind==='jet'?(preset==='dragon'?1:0):ambient
     const flow=wood||wick?gust(t,wick?.121:.328,seed*.017):1
@@ -213,7 +213,7 @@ export async function createFire({
     if(column){
       // Tilt the enclosing volume with the older gas. A second reading
       // near the root bends the sheet inside this frame as a gust passes.
-      column.begin(t,state.windX,state.windZ)
+      column.begin(state.instantWind?0:t,state.windX,state.windZ)
       const upper=column.over(flight)
       const drift=gust(t,flight,seed*.017)
       tiltX=upper.x*drift;tiltZ=upper.z*drift

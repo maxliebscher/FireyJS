@@ -312,7 +312,7 @@ export async function createParticles({renderer, seed, profile, tier, preset,spa
   }
   function update(t, ports, state, debug, burst, since, relit, cutPower) {
     const { windX,windZ,power,palette,ash,soot } = state
-    air.begin(t,windX,windZ)
+    air.begin(state.instantWind?0:t,windX,windZ)
     const clock = t*profile.speed
     const end = ports.length ? n+m : 0
     state.fracture=null

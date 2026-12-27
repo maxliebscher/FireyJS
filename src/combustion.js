@@ -1,5 +1,5 @@
 import { Data3DTexture, LinearFilter, RGFormat } from 'three'
-import { clamp, mix, random, smooth } from './math.js'
+import { clamp, mix, random, sampleRandom, smooth } from './math.js'
 
 // At each height, trace the rising gas back to its time at the inlet.
 // The same continuous signal drives every section of a stream, including
@@ -154,17 +154,17 @@ export function createFuelField({seed=6138,preset='campfire',count=32,capacity=1
 export const splitPeriod=.761
 export function splitAt(seed,slot,preset,out={}){
   if(out.slot===slot)return out
-  const rand=random((seed^0x44333)+Math.imul(slot,84541))
+  let cursor=(seed^0x44333)+Math.imul(slot,84541)
   const ash=preset==='embers',torch=preset==='sconce'||preset==='torch'
   const chance=ash?.31:torch?.47:preset==='forge'?.44:.81
-  const angle=rand()*6.2831853,r=(.11+.219*rand())*(torch?.57:1)
+  const angle=sampleRandom(cursor+=0x6d2b79f5)*6.2831853,r=(.11+.219*sampleRandom(cursor+=0x6d2b79f5))*(torch?.57:1)
   out.slot=slot
   out.x=Math.cos(angle)*r
   out.z=Math.sin(angle)*r
-  out.y=ash?.017:torch?.042:.084+rand()*.122
-  out.time=(slot+.08+.84*rand())*splitPeriod
-  out.strength=rand()>chance?0:(.19+.81*rand()**1.74)*(ash?.61:torch?.66:1)
-  out.swirl=rand()*6.2831853
+  out.y=ash?.017:torch?.042:.084+sampleRandom(cursor+=0x6d2b79f5)*.122
+  out.time=(slot+.08+.84*sampleRandom(cursor+=0x6d2b79f5))*splitPeriod
+  out.strength=sampleRandom(cursor+=0x6d2b79f5)>chance?0:(.19+.81*sampleRandom(cursor+=0x6d2b79f5)**1.74)*(ash?.61:torch?.66:1)
+  out.swirl=sampleRandom(cursor+=0x6d2b79f5)*6.2831853
   return out
 }
 
