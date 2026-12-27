@@ -67,11 +67,12 @@ function draw(){
   air[0]=wind.valueAsNumber
   for(let i=0;i<effects.length;i++)effects[i].update(seconds)
   const close=view.selectedIndex===1
-  const distance=view.selectedIndex===2?10:night?(close?2.2:5.2):close?(arrow?.83:1.75):3.1
+  const distance=view.selectedIndex===2?10:night?(close?2.2:5.2):key==='thatch'?(close?1.83:4.15):close?(arrow?.83:1.75):3.1
   target.set(0,key==='torch'?1.5:key==='brazier'?.66:night?.56:.4,0)
   if(arrow||key==='torch')effects[0].light.getWorldPosition(target)
   if(arrow)target.x-=.31
   if(night&&!close)target.y=.74
+  if(key==='thatch')target.y=close?1.45:1.13
   camera.position.set(target.x+distance*.21,close?target.y+.24:1.7,target.z+distance*Math.max(1,.95/camera.aspect))
   camera.lookAt(target)
   renderer.render(scene,camera)

@@ -1,6 +1,6 @@
 import { BoxGeometry, TetrahedronGeometry, DodecahedronGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
 import { createFire } from './fire.js'
-import { createIgnition } from './ignition.js'
+import { roof } from './thatch.js'
 import { workshop, pixels, metal } from './workshop.js'
 import { batchRigid } from './batch.js'
 import { hearth, prepareCarbon } from './charcoal.js'
@@ -26,86 +26,6 @@ function basket(kit,far){
   else for(const [r,y] of [[.28,.245],[.36,.476],[.394,.58]])kit.ring(root,iron,0,y,0,r,.017)
   batchRigid(kit,root)
   root.traverse(part=>{if(part.material===iron)part.castShadow=true})
-}
-
-// Precompute arrival times once with the same neighbour heat transfer as
-// mesh ignition. Each bundle then has a local fuel clock on arbitrary seeks.
-function roof(kit,ports,far){
-  const samples=[],n=40,cols=10
-  const root=kit.group(kit.object,0,.36,0)
-  root.rotation.x=.52
-  const noise=periodic(64,kit.seed)
-  const map=kit.map(pixels(128,(u,v,c)=>{
-    const shade=47+142*noise(u*61,v*3)+63*kit.rand()
-    c[0]=c[1]=c[2]=shade
-  }),128,128)
-  const straw=kit.surface(0xb78948,.83,0,{map,bumpMap:map,bumpScale:.0018})
-  const beam=kit.surface(0x563724)
-  for(const x of [-.84,.84]){
-    kit.cylinder(kit.object,beam,x,.29,-.46,.045,.054,.58,7)
-    kit.box(root,beam,x,-.074,0,.082,.062,1.19)
-  }
-  batchRigid(kit,kit.object)
-  const slots=far?cols:n
-  for(let i=0;i<n;i++){
-    const x=(i%cols-4.5)*.196,z=(Math.floor(i/cols)-1.5)*.314
-    const position=[x+.056*(kit.rand()-.5),.067,z+.056*(kit.rand()-.5)]
-    samples.push({position,temperature:+(i===20),threshold:.19+.14*kit.rand(),fuel:3+kit.rand(),x,z})
-    const point=root.localToWorld(new Vector3(...position))
-    const port={position:point.toArray(),width:.51,height:.34+.58*kit.rand(),
-      depth:far?.87:.5,phase:37*kit.rand(),tilt:[(kit.rand()-.5)*.51,(kit.rand()-.5)*.34],gain:0}
-    if(i<slots)ports.push(port)
-    samples[i].world=point
-  }
-  const ignition=createIgnition(root,samples,{reach:.437})
-  const start=new Float64Array(n).fill(Infinity)
-  for(let tick=0;tick<600;tick++){
-    for(let i=0;i<n;i++)if(ignition.points[i].power&&start[i]===Infinity)start[i]=tick/60
-    ignition.step(1/60)
-  }
-  const count=far?1:13
-  const bundles=kit.instances(root,new BoxGeometry(),straw,n*count,(o,j)=>{
-    const {x,z}=samples[Math.floor(j/count)]
-    o.position.set(x,0,z)
-    o.scale.set(.196,.106,.314)
-    if(j%count){
-      o.position.set(x+(kit.rand()-.5)*.19,.053+kit.rand()*.022,z+kit.rand()*.03)
-      o.scale.set(.009+kit.rand()*.014,.024,.293+kit.rand()*.09)
-      o.rotation.y=(kit.rand()-.5)*.064
-    }
-  })
-  const color=straw.color.clone()
-  return (t,center)=>{
-    let sum=0
-    center.setScalar(0)
-    if(far)for(let i=0;i<cols;i++){
-      const p=ports[i]
-      p.gain=p.position[1]=p.position[2]=0
-    }
-    for(let i=0;i<n;i++){
-      const age=t-start[i],p=ports[i%slots],{world,fuel}=samples[i]
-      const feed=.71+.19*Math.sin(5.3*t+p.phase)+.1*Math.sin(t*7.9+i)
-      const gain=feed*smooth(0,.44,age)*(1-smooth(1.29,fuel,age))
-      const char=1-.96*smooth(0,1.43,age)
-      color.setRGB(char+.34*gain,char,char)
-      for(let j=0;j<count;j++)bundles.setColorAt(i*count+j,color)
-      if(far){
-        // Collapse rows into a single moving port per column.
-        if(gain>0){
-          const w=gain/(p.gain+gain)
-          p.position[1]+=(world.y-p.position[1])*w
-          p.position[2]+=(world.z-p.position[2])*w
-        }
-        p.gain+=gain
-      }else p.gain=gain
-      center.addScaledVector(world,gain)
-      sum+=gain
-    }
-    if(far)for(let i=0;i<cols;i++)ports[i].gain=Math.min(1.44,.68*ports[i].gain)
-    bundles.instanceColor.needsUpdate=true
-    center.multiplyScalar(1/Math.max(.001,sum))
-    return sum/n
-  }
 }
 
 function haze(kit,parent,height){
@@ -288,7 +208,7 @@ export async function createOutdoorFire({
       move=projectile(kit,root,far)
       trail=await wake(kit,renderer,far,wind)
     }else if(straw){
-      spread=roof(kit,ports,far)
+      spread=await roof(kit,ports,far,renderer,wind)
     }else{
       if(bowl)basket(kit,far)
       const y=bowl?.244:0,r=bowl?.294:.485
@@ -328,7 +248,7 @@ export async function createOutdoorFire({
     }
     const bonfire=preset==='bonfire'
     fire=await createFire({renderer,preset:profile,seed,quality:far?'preview':quality,
-      ports:straw?ports:undefined,width,height,wind,particles:!far&&!arrow,
+      ports:straw?ports:undefined,width,height,wind,particles:!far&&!arrow&&!straw,
       coldStart:bowl||bonfire,smoke:straw?.43:spent?.23:hand?.31:bowl?.32:.46})
     mount.add(fire.object)
     // A seek supplies the entire wind sample. Do not retain earlier
