@@ -1,3 +1,4 @@
+import { woodland } from '../src/woodland.js'
 import * as T from 'three'
 import { createOutdoorFire, outdoorPresets } from 'fireyjs/outdoor'
 import { periodic, random } from '../src/math.js'
@@ -32,39 +33,7 @@ const ground=new T.Mesh(new T.PlaneGeometry(90,90),new T.MeshStandardMaterial({c
 ground.rotation.x=-Math.PI/2
 scene.add(ground)
 
-// Keep the clearing open for the tracking shot.
-function scatter(geometry,color,count,place){
-  const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({color}),count)
-  const o=new T.Object3D()
-  for(let i=0;i<count;i++){
-    place(o,i)
-    o.updateMatrix()
-    mesh.setMatrixAt(i,o.matrix)
-  }
-  scene.add(mesh)
-}
-scatter(new T.DodecahedronGeometry(),0x484650,490,(o,i)=>{
-  const x=rand()*32-16,z=-3-rand()*12,r=i<90?.18+rand()*.45:.025+rand()*.1
-  o.position.set(x,0,i<90?z:rand()*8-5)
-  o.rotation.set(rand(),rand()*6,rand())
-  o.scale.set(r,r*.58,r*.79)
-})
-const trees=Array.from({length:194},()=>({
-  x:rand()*46-23,z:-6-rand()*18,h:2.4+rand()*5.4
-}))
-scatter(new T.CylinderGeometry(.052,.13,1,6),0x413537,trees.length,(o,i)=>{
-  const {x,z,h}=trees[i]
-  o.position.set(x,h*.38,z)
-  o.scale.set(1,h*.76,1)
-})
-scatter(new T.ConeGeometry(1,1,8),0x162c32,trees.length*6,(o,i)=>{
-  const {x,z,h}=trees[Math.floor(i/6)]
-  const layer=i%6
-  o.position.set(x,h*(.33+.096*layer),z)
-  o.rotation.set(.04,rand()*6,rand()*.16-.08)
-  const radius=h*(.193-.022*layer)*(.77+.42*rand())
-  o.scale.set(radius,h*.37,radius)
-})
+scene.add(woodland().object)
 const names=['night',...outdoorPresets]
 const labels=['Night clearing','Carried torch','Iron brazier','Bonfire','Burning arrow','Thatch','Windblown ash','Charcoal']
 const [preset,view,far,haze,cost,play,clock,time,wind]=
