@@ -1,37 +1,19 @@
 import { woodland } from '../src/woodland.js'
 import * as T from 'three'
 import { createOutdoorFire, outdoorPresets } from 'fireyjs/outdoor'
-import { periodic, random } from '../src/math.js'
 
 const params=new URLSearchParams(location.search)
 const renderer=new T.WebGLRenderer({antialias:true})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
 document.body.append(renderer.domElement)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.012,70)
 scene.background=new T.Color(0x172842)
 scene.fog=new T.FogExp2(0x20304a,.057)
-scene.add(new T.HemisphereLight(0xb7d2ff,0x443347,.49))
-const moon=new T.DirectionalLight(0x93bdff,.86)
+scene.add(new T.HemisphereLight(0x809ed9,0x29202f,.38))
+const moon=new T.DirectionalLight(0x77aaff,.95)
 moon.position.set(-4,5,-4)
 scene.add(moon)
-const rand=random(427)
-const grain=periodic(128,6138)
-const data=new Uint8Array(256*256*4)
-for(let i=0;i<256*256;i++){
-  const u=(i%256)/256,v=Math.floor(i/256)/256
-  const shade=74+86*grain(u*8,v*8)+59*grain(u*32,v*32)+36*rand()
-  data.fill(shade,4*i,4*i+3)
-  data[i*4+3]=255
-}
-const map=new T.DataTexture(data,256,256)
-map.wrapS=map.wrapT=T.RepeatWrapping
-map.repeat.set(28,28)
-map.generateMipmaps=true
-map.minFilter=T.LinearMipmapLinearFilter
-map.magFilter=T.LinearFilter
-map.needsUpdate=true
-const ground=new T.Mesh(new T.PlaneGeometry(90,90),new T.MeshStandardMaterial({color:0x63533f,roughness:.92,map,bumpMap:map,bumpScale:.006}))
-ground.rotation.x=-Math.PI/2
-scene.add(ground)
 
 scene.add(woodland().object)
 const names=['night',...outdoorPresets]
@@ -84,6 +66,15 @@ async function load(){
   for(const [name,x,z] of layout){
     const effect=await createOutdoorFire({renderer,preset:name,wind:air,quality:'preview',
       seed:6138+effects.length,far:far.checked,heatHaze:haze.checked})
+    if(!effects.length&&!far.checked){
+      const lamp=effect.light
+      lamp.castShadow=true
+      lamp.shadow.mapSize.set(256,256)
+      lamp.shadow.radius=3
+      lamp.shadow.camera.near=.04
+      lamp.shadow.normalBias=.018
+      lamp.shadow.bias=-.0008
+    }
     effects.push(effect)
     effect.object.position.set(x,0,z)
     scene.add(effect.object)

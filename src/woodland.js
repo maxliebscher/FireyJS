@@ -1,5 +1,5 @@
 import {
-  CylinderGeometry, DoubleSide, IcosahedronGeometry, PlaneGeometry, Quaternion, Vector3
+  BoxGeometry, CylinderGeometry, DoubleSide, IcosahedronGeometry, PlaneGeometry, Quaternion, Vector3
 } from 'three'
 import { workshop, pixels } from './workshop.js'
 import { periodic, random, TAU } from './math.js'
@@ -48,13 +48,28 @@ export function woodland(seed=427){
     const z=i<9?-.3-rand()*4:-4-rand()*18
     return {x,z,h:3+rand()*6,r:.07+rand()*.16,bare:.16+rand()*.34,phase:rand()*TAU}
   })
-  const trunks=kit.instances(object,new CylinderGeometry(.19,1,1,9),kit.surface(0x655143,.94,0,{map:bark,bumpMap:bark,bumpScale:.014}),trees.length,(o,i,c)=>{
+  const boles=new CylinderGeometry(.19,1,1,10,5)
+  const p=boles.attributes.position
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i)+.5
+    const a=1+(y<.01?.84:.19)*noise(p.getX(i)*8+y,p.getZ(i)*9)
+    p.setXYZ(i,p.getX(i)*a+y*y*.78,y-.5,p.getZ(i)*a)
+  }
+  boles.computeVertexNormals()
+  const trunks=kit.instances(object,boles,kit.surface(0x796f63,.94,0,{map:bark,bumpMap:bark,bumpScale:.014}),trees.length,(o,i,c)=>{
     const {x,z,h,r}=trees[i]
     o.position.set(x,h*.49,z)
     o.scale.set(r,h,r)
     c.multiplyScalar(.45+rand()*.55)
   })
   trunks.castShadow=trunks.receiveShadow=true
+  kit.instances(object,new CylinderGeometry(.004,.023,1,5),trunks.material,trees.length*12,(o,i)=>{
+    const {x,z,h,r}=trees[Math.floor(i/12)],a=rand()*TAU
+    const l=.18+rand()*.45
+    o.rotation.set(0,a,1.3+rand()*.68,'YXZ')
+    o.scale.y=l
+    o.position.set(x-(l*.46+r*.59)*Math.cos(a),h*(.12+.47*rand()),z+(l*.46+r*.59)*Math.sin(a))
+  })
   const leaves=kit.surface(0x607855,.92,0,{map:bough(kit),alphaTest:.28,side:DoubleSide,alphaToCoverage:true})
   const axis=new Vector3(1,0,0),twist=new Quaternion(),dir=new Vector3()
   kit.instances(object,new PlaneGeometry(),leaves,trees.length*74,(o,i,c)=>{
@@ -83,12 +98,71 @@ export function woodland(seed=427){
     const stones=kit.instances(object,g,stone,k?98:47,(o,i,c)=>{
       const x=rand()*16-8,z=rand()*9-7
       const r=k?.03+rand()*.123:.18+rand()*.44
-      o.position.set(x,.04*r,k?z:Math.min(-1.7-r,z))
+      const lane=Math.abs(x-.42*Math.sin(z*1.7))
+      const outside=k&&lane>.84&&Math.abs(z)>.52
+      o.position.set(x,.015*r,outside?z:Math.min(-1.7-r,z))
       o.rotation.set(.37*rand(),TAU*rand(),.28*rand())
       o.scale.set(r,(.35+rand()*.39)*r,r*(.58+.49*rand()))
       c.multiplyScalar(.38+.7*rand())
     })
     stones.castShadow=stones.receiveShadow=true
   }
+  litter(kit)
   return kit
+}
+
+function litter(kit){
+  const {object,rand}=kit
+  const dirt=periodic(128,kit.seed+47)
+  // Two worn ruts bend together through the break in the trees.
+  const floor=kit.map(pixels(1536,(u,v,c)=>{
+    const x=(u-.5)*18,z=(.5-v)*18
+    const grain=dirt(11*x,11*z),clump=dirt(x*1.8,z*1.8)
+    const lane=Math.abs(x-.42*Math.sin(z*1.7)+grain*.077)
+    const track=Math.exp(-90*(lane-.64)**2)
+    const a=32+49*grain+76*clump+62*rand()+track*48
+    c[0]=a;c[1]=a*(.79+.1*clump);c[2]=a*(.53+.18*grain)
+  }),1536,1536)
+  const {data,width}=floor.image
+  for(let i=0;i<37000;i++){
+    const x=rand()*width,y=rand()*width,a=rand()*TAU
+    const l=2+rand()*10,tint=.48+rand()*.82
+    for(let j=0;j<l;j++){
+      const index=4*(Math.floor(x+j*Math.cos(a))+width*Math.floor(y+j*Math.sin(a)))
+      data[index]*=tint
+      data[index+1]*=tint*.87
+      data[index+2]*=tint*.72
+    }
+  }
+  const soil=kit.surface(0x594e43,.96,0,{map:floor,bumpMap:floor,bumpScale:.027})
+  const ground=kit.mesh(object,new PlaneGeometry(18,18),soil,0,0,0)
+  ground.rotation.x=-Math.PI/2
+  ground.receiveShadow=true
+  const fringe=kit.mesh(object,new PlaneGeometry(80,80),kit.surface(0x312c29),0,-.013,0)
+  fringe.rotation.x=-Math.PI/2
+  const debris=kit.surface(0x896745)
+  const sticks=kit.instances(object,new BoxGeometry(),debris,1300,(o,i,c)=>{
+    const x=rand()*11-5.5,z=rand()*8-5.5
+    const twig=i<230,w=twig?.006+.012*rand():.005
+    const lane=Math.abs(x-.42*Math.sin(z*1.7))
+    o.position.set(x,w*.37,z)
+    o.rotation.set(0,rand()*TAU,rand()*.58)
+    o.scale.set(w,w,(twig?.32:.097)*(.28+rand()))
+    if(Math.abs(lane-.64)<.14||dirt(x,z)<.27)o.scale.multiplyScalar(.23)
+    c.multiplyScalar(.15+rand()*.97)
+  })
+  sticks.receiveShadow=true
+  const blade=new PlaneGeometry(1,1)
+  blade.attributes.position.setX(0,-.09).setX(1,.09)
+  const grass=kit.surface(0x92814d,.95,0,{side:DoubleSide})
+  const blades=kit.instances(object,blade,grass,4600,(o,i,c)=>{
+    const j=Math.floor(i/20)
+    const x=5.8*Math.sin(27.5*j),z=3.1*Math.cos(j*11.517)-1.4
+    o.position.set(x+.17*rand(),.029,z+.17*rand())
+    o.rotation.set(-.93+rand()*.74,TAU*rand(),.47-rand(),'YXZ')
+    o.scale.set(.008+.012*rand(),.086+.21*rand(),1)
+    if(Math.abs(x)<.96||Math.abs(z)<.79)o.scale.setScalar(0)
+    c.multiplyScalar(.3+.81*rand())
+  })
+  blades.receiveShadow=true
 }

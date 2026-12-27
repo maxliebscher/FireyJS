@@ -293,6 +293,8 @@ export async function createOutdoorFire({
     // renderer calls as weather history when reconstructing this shot.
     fire.state.instantWind=true
     const light=fire.light
+    light.distance=arrow?3.5:hand?5:spent?4:8
+    const flux=arrow?3:hand?3.4:spent?5:bowl?4.2:3.85
     const shimmer=heatHaze&&!far?haze(kit,mount,height):null
     const patch={wind:[0,0],intensity:1}
     const state={time:0,fuel:1,settled:0,power:0}
@@ -352,7 +354,7 @@ export async function createOutdoorFire({
       light.position.y+=height*(.13+.21*hot+.18*(source?.y??0))
       const flame=straw?coverage*4*f.radiance:light.intensity
       const coal=bonfire||bowl?.23*glow:spent?.14*glow:0
-      light.intensity=(flame+coal)*pulse
+      light.intensity=(flame+coal)*pulse*flux
       shimmer?.(t,light,state.power)
       return state
     }
