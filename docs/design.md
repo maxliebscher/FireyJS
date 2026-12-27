@@ -124,3 +124,29 @@ The scene models still show their procedural construction up close. Forward scat
 - Keenan Crane, Ignacio Llamas and Sarah Tariq, [Real-Time Simulation and Rendering of 3D Fluids](https://developer.nvidia.com/gpugems/gpugems3/part-v-physics-simulation/chapter-30-real-time-simulation-and-rendering-3d-fluids), GPU Gems 3, chapter 30. Grid operations, solids and reduced-resolution integration.
 
 The barrel, wall, forest and city were inspected in the WebGL preview. The barrel already resolves individual tongues at the lip. A single cube across the wall or landscape would trade many independent fronts for very few cells per fire. Multiple local cubes would multiply solver work and complicate depth ordering. These comparisons used the original scenes and the new studies separately. No direct replacement was benchmarked, so the four scenes retain their existing renderers.
+
+## Outdoor visual review
+
+These comparisons use the 1.7 m camera in Chromium with software WebGL. The first reviews used 864 × 486 panels. The final captures used 1280 × 720. The night clearing was held at 10.456 seconds to compare the surroundings independently of flame motion.
+
+| Pass | Three visible problems | Changes checked in the following renders |
+|---|---|---|
+| 1 | Solid cones, identical smooth trunks, angular stones | Generated needle cutouts on branch whorls, varied trunk radii and weathered rounded rock profiles. |
+| 2 | Pole-like bases, evenly scattered pebbles, swept ground | Flared the bark, moved larger stones off the clearing and laid down worn tracks, twigs and grass. |
+| 3 | Light stopping short of trees, weak contact shadows, dots from thin needles | Extended warm falloff, enabled a moving point shadow and baked fine litter into the ground map. |
+| 4 | Grey smoke, square ash, stiff grass | Lit the lower folds from the source, paired tumbling fragments with short streaks and adjusted blade roots. |
+| 5 | One hot patch, circular coal perimeter, too little powder | Added individual glowing clinkers, irregular rim pieces and ash. |
+| 6 | Overbright clinker ring, empty air over the grate, unshadowed iron | Reduced emission, released fine sparks and added the basket as a caster. |
+| 7 | Wheel-shaped shadow, flame hidden along the shaft, closed canopy | Softened shadow contrast, aligned the larger flame with flight and opened a view to stars. |
+| 8 | Branches crossing the arrow, detached stubs, tiny impact | Moved trees clear of the arc, shortened dead branches and spread the shower across the ground. |
+| 9 | Unsupported panel, straight courses, flames hiding the burn line | Built the shed, staggered the sheaves and reduced port overlap. |
+| 10 | Rectangular glowing ends, uniform layers, black front wall | Restricted emission to narrow broken fibres, varied lengths and added reflected light under the eaves. |
+| 11 | Stranded flames, uniform smoke column, flat plaster | Moved the ports with the ends, backdated smoke along the same path and weathered the infill. |
+| 12 | Bright ceiling, clean skeleton, horizontal bands of fire | Opened the interior, left burnt remnants and varied retreat across cells. Some rows remain visible above the battens. |
+| 13 | Hard bonfire perimeter, ungrounded pebbles, matchstick debris | Scattered broken coal, baked stone contact into the soil and tapered the twigs. |
+| 14 | Abrupt light boundary, flat nearby branches, faint ruts | Added a subtle halo in the example, folded close cards along the branch and increased rut contrast. |
+| 15 | Horizon seam, straight blades, bare rock margins | Matched fog and sky at the horizon, curved the tufts and added smaller fern cutouts around rocks. |
+
+[The clearing](media/outdoor-clearing.webp) · [basket](media/outdoor-iron.webp) · [flight](media/outdoor-arrow.webp) · [impact](media/outdoor-impact.webp) · [burning straw](media/outdoor-roof.webp) · [exposed rafters](media/outdoor-late.webp)
+
+The cards can still read as planes when seen edge-on. The roof models one burning pitch and keeps the structure rigid. The arrow follows a fixed trajectory. The distant fuel beds simplify the silhouette substantially. See [measurements and capture options](rendering.md#outdoor-fires).

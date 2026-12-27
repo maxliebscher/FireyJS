@@ -74,7 +74,9 @@ With this input the shader integrates from the volume entry to the nearer of the
 
 ### Outdoor fires
 
-Open `examples/outdoor.html` in the development server. Choose a scene, scrub to pause or use `?preset=arrow&t=1.24` to frame the impact. The clearing combines a bonfire, a brazier and drifting ash. The example uses preview quality and reports whole-scene draw calls and triangles, including the environment.
+Open `examples/outdoor.html` in the development server. Choose a scene, scrub to pause or use `?preset=arrow&t=1.24` to frame the impact. The clearing combines a bonfire, a brazier and drifting ash. The example uses balanced quality. Add `&clean` to hide the controls on a paused shot, `&view=close` or `&view=distant` for another camera, and `&quality=preview` for software rendering. The drawing buffer is capped at 960 × 640 in preview, 1920 × 1280 in balanced and 3840 × 2560 in high. The counters include the environment, shadows and any transmission pass.
+
+The example enables soft PCF shadows on the first fire only, using a 256-pixel cube face. The largest stones and trunks cast shadows. Small stone contacts are baked into the procedural ground. The star field, woodland, camera and glow sprites belong to the example. In a host, enable the renderer shadow map and set `effect.light.castShadow` and your receivers explicitly. The light range and intensity have increased since the first outdoor pass. The detailed shed adds a second, dim light for bounce under the eaves. Smoke shading estimates the warm underside from the source power and parcel age. It does not sample the scene shadow map.
 
 ```js
 import { createOutdoorFire } from 'fireyjs/outdoor'
@@ -102,11 +104,27 @@ Wind is a live pair of local X and Z velocities in m/s. For animated weather, fi
 | `brazier` | A three-legged open iron basket ignites at zero and keeps burning. |
 | `bonfire` (default) | Two supports give way as the logs shrink. By 18 s only the bed glows. It cools to dark at 47 s. |
 | `arrow` | Launches at X = −7.2 m. The head embeds at X = 0 on the Y = 0 plane at 1.2 s. The wake separates and a shower leaves the contact. This is a fixed trajectory. |
-| `thatch` | One patch lights a sloped panel. Neighbour heating sets arrival times across 40 cells. Each cell chars and runs out of fuel independently. |
+| `thatch` | One bundle on the front pitch lights a 40-cell neighbour network. The ends retreat uphill, exposing battens and rafters. The ridge, rear pitch and frame stay in place. Pale smoke and firebrands follow their emission positions. |
 | `embers` | A hot bed releases tumbling ash and glowing fragments into the wind. |
 | `charcoal` | Start directly on the spent bed. Both coal presets cool over 46 s. |
 
 Choose `quality` from `preview`, `balanced` (default) and `high`. Set `far: true` at construction for simplified hardware, preview fire sampling and fewer particles. The distant roof combines four rows per column and the distant log pile shrinks as a unit. `heatHaze: true` adds a moving, procedurally textured transmission mesh above the light. It needs visible opaque detail behind it and can redraw the opaque scene. Far models omit it. All outdoor surface maps are procedural.
+
+#### Outdoor costs
+
+Measured on Linux x86-64, AMD EPYC 9V74, Chromium 156 with ANGLE SwiftShader, Three.js 0.185.1 and antialiased WebGL 2. At 1.7 m eye height, `?preset=night&t=10.456&clean` submitted 633,052 triangles in 66 draws at 1280 × 720. At 864 × 486, preview submitted 409,396 in 66 draws, the far model 128,628 in 25, and balanced with haze 1,131,526 in 110. These include the clearing. Each point shadow can submit its casters in six directions.
+
+The table isolates each effect at 180 × 180 without shadows or haze. We subtracted the ground plane's two triangles and single draw. The camera was 3 m away in Z (4.8 m for the shed). We used seed 6138 and wind [2,0] at 2.1 s, except for the arrow at 1.2 s and bonfire at 10 s. Counts vary with particle visibility. Build is the median of three wall-clock measurements around the awaited factory, disposing between runs. It includes CPU geometry and procedural maps. Shader compilation, first upload and rendering happen later. These measurements do not predict frame rate on a GPU.
+
+| Effect | Balanced triangles | Draws | Build ms | Far triangles | Draws | Build ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Torch | 18,542 | 8 | 189.7 | 56 | 2 | 87.6 |
+| Brazier | 128,540 | 13 | 175.3 | 896 | 4 | 80.5 |
+| Bonfire | 128,206 | 12 | 136.5 | 644 | 3 | 43.8 |
+| Arrow | 452 | 9 | 49.4 | 128 | 5 | 52.3 |
+| Thatch | 47,956 | 12 | 105.7 | 4,264 | 10 | 56.6 |
+| Embers | 116,288 | 12 | 149.7 | 678 | 4 | 1.6 |
+| Charcoal | 115,830 | 10 | 130.0 | 612 | 2 | 1.2 |
 
 Wood ports with `coldStart: true` preheat for 66 ms and build to full power over the first 0.69 s. The fixture bed starts glowing before the flame rises. Early smoke parcels stretch along the draft and cannot predate ignition.
 
