@@ -1,4 +1,4 @@
-import { BoxGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
+import { BoxGeometry, DodecahedronGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
 import { createFire } from './fire.js'
 import { createIgnition } from './ignition.js'
 import { workshop, pixels, metal } from './workshop.js'
@@ -33,16 +33,28 @@ function roof(kit,ports,far){
   const samples=[],materials=[],n=far?6:14
   const root=kit.group(kit.object,0,.36,0)
   root.rotation.x=.52
-  const straw=kit.surface(0xa67234)
+  const noise=periodic(64,kit.seed)
+  const map=kit.map(pixels(128,(u,v,c)=>{
+    const shade=47+142*noise(u*61,v*3)+63*kit.rand()
+    c[0]=c[1]=c[2]=shade
+  }),128,128)
+  const straw=kit.surface(0xb78948,.83,0,{map,bumpMap:map,bumpScale:.0018})
+  const beam=kit.surface(0x563724)
+  for(const x of [-.84,.84]){
+    kit.cylinder(kit.object,beam,x,.29,-.46,.045,.054,.58,7)
+    kit.box(root,beam,x,-.074,0,.082,.062,1.19)
+  }
+  batchRigid(kit,kit.object)
   for(let i=0;i<n;i++){
     const x=1.96*((i+.5)/n-.5),z=(kit.rand()-.5)*.126
     const mat=kit.own(straw.clone())
     materials.push(mat)
+    mat.emissiveMap=map
     const bundle=kit.group(root,x,0,0)
     kit.box(bundle,mat,0,0,0,1.97/n,.106,1.26)
     if(!far){
       for(let j=0;j<21;j++){
-        const stalk=kit.box(bundle,mat,(kit.rand()-.5)*.135,.053+kit.rand()*.022,kit.rand()*.06,.009+kit.rand()*.012,.025,1.23+kit.rand()*.11)
+        const stalk=kit.box(bundle,mat,(kit.rand()-.5)*.135,.053+kit.rand()*.022,kit.rand()*.06,.009+kit.rand()*.012,.025,1.14+kit.rand()*.23)
         stalk.rotation.y=(kit.rand()-.5)*.044
       }
       batchRigid(kit,bundle)
@@ -65,7 +77,7 @@ function roof(kit,ports,far){
       const age=t-start[i],p=ports[i],m=materials[i]
       const gain=p.gain=smooth(0,.39,age)*(1-smooth(2,samples[i].fuel,age))
       m.color.copy(straw.color).multiplyScalar(1-.963*smooth(0,1.54,age))
-      m.emissive.setRGB(.51,.048,.002).multiplyScalar(gain)
+      m.emissive.setRGB(.16,.014,.001).multiplyScalar(gain)
       center.x+=p.position[0]*gain
       center.y+=p.position[1]*gain
       center.z+=p.position[2]*gain
@@ -96,13 +108,13 @@ function haze(kit,parent,height){
 }
 
 const impact=1.2
-const altitude=t=>1.32+4.786*t-4.905*t*t
+const altitude=t=>1.372+4.786*t-4.905*t*t
 function projectile(kit,parent,far){
   const shaft=kit.group(parent)
   const wood=kit.surface(0x865331),iron=kit.surface(0x383432,.48,.6)
   kit.rod(shaft,wood,[-.76,0,0],[0,0,0],.009,.009,6)
   kit.rod(shaft,iron,[0,0,0],[.104,0,0],.023,0,6)
-  kit.rod(shaft,kit.unlit(0xff6922),[-.073,0,0],[.012,0,0],.028,.024,7)
+  kit.rod(shaft,kit.surface(0x35150a,.82,0,{emissive:0x982902}),[-.073,0,0],[.012,0,0],.028,.024,7)
   if(!far)for(let i=0;i<3;i++){
     const fin=kit.group(shaft)
     fin.rotation.x=i*TAU/3
@@ -142,8 +154,8 @@ async function wake(kit,renderer,far,wind){
 }
 
 function flakes(kit,wind,far){
-  const n=far?9:87,o=new Object3D()
-  const ash=kit.instances(kit.object,new BoxGeometry(),kit.surface(0x948a80),n,(_,i,c)=>c.multiplyScalar(.34+kit.rand()))
+  const n=far?14:135,o=new Object3D()
+  const ash=kit.instances(kit.object,new BoxGeometry(),kit.surface(0xd2c7af),n,(_,i,c)=>c.multiplyScalar(.52+kit.rand()))
   const samples=Float32Array.from({length:n*4},kit.rand)
   ash.frustumCulled=false
   return t=>{
@@ -153,7 +165,7 @@ function flakes(kit,wind,far){
       o.position.set((b-.5)*.62+age*wind[0]+.13*Math.sin(t*3+a*31),.064+lift*(1+4*c),
         (d-.5)*.58+age*wind[1]+.11*Math.sin(t*2+b*31))
       o.rotation.set(t*4+a*31,b*63,t*(2+5*d))
-      o.scale.set(.016,.002,.023).multiplyScalar(lift*(2+4*d))
+      o.scale.set(.024,.003,.031).multiplyScalar(lift*(2+4*d))
       o.updateMatrix()
       ash.setMatrixAt(i,o.matrix)
     }
@@ -204,8 +216,20 @@ export async function createOutdoorFire({
       const y=bowl?.244:0,r=bowl?.294:.485
       root.position.y=y+.062
       if(far){
-        const m=kit.surface(0x29211c,.9,0,{emissive:0xff3605})
-        bed=kit.cylinder(object,m,0,y+.066,0,r*.78,r,.132,9)
+        const m=kit.surface(0x251e19,.9,0,{emissive:0xff3704})
+        bed=kit.instances(object,new DodecahedronGeometry(),m,16,(o,i)=>{
+          const a=i*2.4,d=r*.75*Math.sqrt(i/16)
+          o.position.set(d*Math.cos(a),y+.052,d*Math.sin(a))
+          o.rotation.y=a
+          o.scale.set(r*.39,.062,r*(.19+.23*rand()))
+        })
+        const crust=kit.surface(0x241d1c)
+        for(let i=0;i<3;i++){
+          const log=kit.box(object,crust,0,y+.109+.036*i,0,r*1.52,.083,.108)
+          log.rotation.y=i*1.91
+          log.rotation.z=.14*rand()
+        }
+        batchRigid(kit,object,[root])
       }else{
         const noise=periodic(64,seed)
         const grain=kit.map(pixels(128,(u,v,c)=>{
@@ -246,7 +270,9 @@ export async function createOutdoorFire({
       if(arrow){
         move(t)
         trail(t)
-        vx=6*(1-smooth(impact,impact+.17,t))
+        const flight=1-smooth(impact,impact+.17,t)
+        vx=3.1*flight
+        fire.object.rotation.z=flight*(.73+.47*Math.atan2(4.786-9.81*t,6))
       }
       drift?.(t)
       const coverage=straw?spread(t,center):1
@@ -257,7 +283,7 @@ export async function createOutdoorFire({
       patch.wind[1]=wind[1]-vz*2.15
       fire.set(patch)
       const f=fire.update(t)
-      const glow=bonfire||bowl?smooth(0,.15,t)*(.34+.66*fuel):f.power
+      const glow=bonfire||bowl?smooth(0,.15,t)*(.71+.29*fuel)*(1-smooth(18,47,t)):f.power
       state.power=f.power*coverage
       cloth?.(t,f.power,fuel,glow)
       if(logs){
@@ -265,7 +291,7 @@ export async function createOutdoorFire({
         logs.update(t,glow,spent?1:fuel)
         state.settled=logs.settled
       }
-      if(bed)bed.material.emissiveIntensity=glow*.52
+      if(bed)bed.material.emissiveIntensity=glow*.31
       const pulse=.94+.043*Math.sin(7*t+seed)+.024*Math.sin(12.7*t)
       const hot=spent?0:f.power
       light.color.setRGB(1,.056+.21*hot*pulse,.007+.034*hot)
