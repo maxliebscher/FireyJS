@@ -1,4 +1,4 @@
-import { BoxGeometry, TetrahedronGeometry, DodecahedronGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
+import { TetrahedronGeometry, DodecahedronGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
 import { createFire } from './fire.js'
 import { roof } from './thatch.js'
 import { workshop, pixels, metal } from './workshop.js'

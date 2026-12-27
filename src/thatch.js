@@ -1,4 +1,4 @@
-import { BoxGeometry, Vector3 } from 'three'
+import { BoxGeometry, PointLight, Vector3 } from 'three'
 import { batchRigid } from './batch.js'
 import { createIgnition } from './ignition.js'
 import { makeCloud } from './particles.js'
@@ -12,9 +12,17 @@ function shed(kit,root,straw,far){
     c[0]=c[1]=c[2]=a
   }),128,128)
   const oak=kit.surface(0x51311d,.84,0,{map,bumpMap:map,bumpScale:.004})
-  const plaster=kit.surface(0xbdaa86,.96,0,{bumpMap:map,bumpScale:.002})
+  const lime=kit.map(pixels(128,(u,v,c)=>{
+    const a=98+59*noise(u*8,v*8)+51*noise(u*32,v*32)+47*rand()
+    c[0]=c[1]=c[2]=a*(.56+.44*smooth(0,.27,v))
+  }),128,128)
+  const plaster=kit.surface(0xdac6a0,.96,0,{map:lime,bumpMap:lime,bumpScale:.011})
   const door=kit.surface(0x865637,.83,0,{map,bumpMap:map,bumpScale:.004})
-  kit.box(body,plaster,0,.528,0,1.67,1.056,1.72)
+  for(const s of [-1,1]){
+    kit.box(body,plaster,0,.528,s*.827,1.67,1.056,.066)
+    kit.box(body,plaster,s*.802,.528,0,.066,1.056,1.67)
+  }
+  kit.box(body,oak,0,.965,0,1.63,.042,1.63)
   for(const x of [-.84,-.27,.27,.84]){
     for(const z of [-.856,.856])kit.box(body,oak,x,.54,z,.087,1.08,.089)
   }
@@ -38,10 +46,23 @@ function shed(kit,root,straw,far){
   }
   for(let i=0;i<8;i++)kit.box(body,door,(i-3.5)*.056,.487,.884,.054,.92,.032)
   for(const y of [.24,.76])kit.box(body,oak,0,y,.912,.45,.056,.03)
+  if(!far){
+    for(const s of [-1,1]){
+      const iron=kit.surface(0x302d28,.66,.48)
+      kit.box(body,iron,-.182,.51+s*.25,.934,.151,.025,.013)
+      kit.box(body,door,s*.54,.047,.916,.55,.084,.085)
+    }
+  }
   kit.sphere(body,oak,.151,.48,.927,.027,.027,.027,6)
   const rear=kit.group(body,0,root.position.y,-root.position.z)
   rear.rotation.x=-root.rotation.x
   kit.box(rear,straw,0,0,0,1.994,.145,1.29)
+  const char=kit.surface(0x261d1a,.96,0,{map,bumpMap:map,bumpScale:.007})
+  if(!far)for(let i=0;i<165;i++){
+    const stick=kit.box(root,char,(rand()-.5)*1.92,-.021,(Math.floor(rand()*5)-2)*.255,
+      .012+.041*rand(),.015+rand()*.035,.051+rand()**2*.22)
+    stick.rotation.set(rand()*.48-.16,rand()*.36-.18,rand()*.26)
+  }
   for(const pitch of [root,rear]){
     for(let i=-3;i<=3;i++)kit.box(pitch,oak,i*.29,-.091,0,.054,.071,1.32)
     for(let i=-2;i<=2;i++)kit.box(pitch,door,0,-.049,i*.255,1.96,.029,.035)
@@ -61,17 +82,21 @@ function shed(kit,root,straw,far){
 // Each cell owns a handful of overlapping sheaves. Retreat along the
 // pitch from the exposed end, leaving the battens visible through gaps.
 function sheaves(kit,root,straw,samples,far){
-  const count=far?3:26,n=count*samples.length
+  const count=far?3:44,n=count*samples.length
   const bundles=kit.instances(root,new BoxGeometry(),straw,n,(o,j,c)=>{
     const cell=samples[Math.floor(j/count)]
     const u=(j%count+kit.rand())/count
-    const base=far||j%count%5===0
-    o.position.set(cell.x+(u-.5)*.202,base?.004:.059+kit.rand()*.026,cell.z+.04*kit.rand())
-    o.scale.set(base?(far?.083:.057):.006+.012*kit.rand(),base?.122:.021,.35+.109*kit.rand())
-    o.rotation.set(-.04-.08*kit.rand(),(kit.rand()-.5)*.13,.14*kit.rand())
+    const base=far||j%count%7===0
+    o.position.set(cell.x+(u-.5)*.202,base?-.007:.042+kit.rand()*.037,cell.z+.081*kit.rand()-.029)
+    o.scale.set(base?(far?.083:.044):.003+.006*kit.rand(),base?.095:.012,(base?.324:.36)+.168*kit.rand())
+    o.rotation.set(-.04-.13*kit.rand(),(kit.rand()-.5)*.19,.14*kit.rand())
     c.multiplyScalar(.57+.65*kit.rand())
   })
-  const edge=kit.instances(root,new BoxGeometry(),kit.unlit(0xffffff),n,()=>{})
+  const veins=kit.map(pixels(64,(u,v,c)=>{
+    const a=20+kit.rand()**3*235
+    c[0]=c[1]=c[2]=a
+  }),64,64)
+  const edge=kit.instances(root,new BoxGeometry(),kit.unlit(0xffffff,{map:veins}),n,()=>{})
   const rest=bundles.instanceMatrix.array.slice(),tint=bundles.instanceColor.array.slice()
   bundles.frustumCulled=edge.frustumCulled=false
   const dry=random(kit.seed+71)
@@ -85,17 +110,22 @@ function sheaves(kit,root,straw,samples,far){
       const char=tint[3*j]*(1-.96*smooth(.06,.91,age-r*.41))
       bundles.instanceColor.setXYZ(j,char,char,char)
       const heat=smooth(.09,.58,age)*(1-smooth(.61,.99,progress))*(.48+.38*Math.sin(age*7+r*31))
-      edge.instanceColor.setXYZ(j,heat*2.7,heat*.31,heat*.017)
+      edge.instanceColor.setXYZ(j,heat*4.7,heat*.41,heat*.017)
       for(let a=0;a<3;a++){
         const axis=rest[k+8+a]
         m[k+8+a]=axis*length
         m[k+12+a]=rest[k+12+a]-axis*.5*progress
         e[k+a]=rest[k+a]
-        e[k+4+a]=rest[k+4+a]*1.04
-        e[k+8+a]=axis*(.025+.075*r)
+        e[k+4+a]=rest[k+4+a]*(j%count%7===0?.12:.87)
+        e[k+8+a]=axis*(.009+.021*r)
         e[k+12+a]=rest[k+12+a]+axis*(.5-progress)
       }
-      if(heat<.002)e[k+13]=-4
+      e[k+13]+=j%count%7===0?.043:.005
+      if(heat<.002||progress===1){
+        for(let a=0;a<3;a++)e[k+a]=0
+      }
+      if(progress===1)for(let a=0;a<3;a++)m[k+4+a]=0
+      else for(let a=0;a<3;a++)m[k+4+a]=rest[k+4+a]
     }
   }
   function commit(){
@@ -103,6 +133,10 @@ function sheaves(kit,root,straw,samples,far){
     edge.instanceColor.needsUpdate=edge.instanceMatrix.needsUpdate=true
   }
   return {cell,commit}
+}
+
+function front(i,fuel,age){
+  return .11-.25*smooth(.19+.34*Math.sin(i*3.8),fuel*(.7+.23*Math.cos(i*7)),age)
 }
 
 // Backdate each parcel against its own cell, including the last smoke
@@ -122,12 +156,13 @@ async function exhaust(kit,renderer,wind,far){
       if(born<0||born>fuel)continue
       const feed=smooth(0,.35,born)*(1-smooth(fuel*.67,fuel,born))
       const phase=TAU*c+age*4.6
-      const x=world.x+flight*(wind[0]*.37+.17*Math.sin(phase))
-      const y=world.y+flight*(.54+a*.91)
-      const z=world.z+flight*(wind[1]*.37+.21*Math.cos(phase))
+      const retreat=front(index,fuel,born)
+      const x=world.x+flight*(wind[0]*.47+.28*Math.sin(phase))
+      const y=world.y-.548*retreat+flight*(.54+a*.91)
+      const z=world.z+.836*retreat+flight*(wind[1]*.37+.21*Math.cos(phase))
       const radius=.157+age*(.49+.43*c)
-      const fade=feed*(1-smooth(.36,1,age))
-      smoke.put(x,y,z,x,y,z,radius,1.52*radius,.32,.334,.36,fade*(far?.88:.34)*smooth(.03,.24,age),age,a*10)
+      const fade=feed*(1-smooth(.28,.92,age))
+      smoke.put(x,y,z,x,y,z,radius,1.52*radius,.32,.334,.36,fade*(far?.91:.38)*smooth(.03,.24,age),age,a*10)
       if(c>.49&&age<.67){
         const lift=.12*flight
         firebrands.put(x,y+lift,z,x-wind[0]*.014,y+lift-.022,z-wind[1]*.014,.005,.006,
@@ -149,17 +184,19 @@ export async function roof(kit,ports,far,renderer,wind){
     const shade=47+142*noise(u*61,v*3)+63*kit.rand()
     c[0]=c[1]=c[2]=shade
   }),128,128)
-  const straw=kit.surface(0xb78948,.83,0,{map,bumpMap:map,bumpScale:.0018})
+  const straw=kit.surface(0xe4b65d,.83,0,{map,bumpMap:map,bumpScale:.0018})
   shed(kit,root,straw,far)
+  const bounce=far?null:kit.own(new PointLight(0xff7735,0,3.8))
+  if(bounce)kit.object.add(bounce)
   const emit=await exhaust(kit,renderer,wind,far)
   const slots=far?cols:n
   for(let i=0;i<n;i++){
     const x=(i%cols-4.5)*.196,z=(Math.floor(i/cols)-1.5)*.314
-    const position=[x+.056*(kit.rand()-.5),.067,z+.056*(kit.rand()-.5)]
+    const position=[x+.056*(kit.rand()-.5),.054,z+.151*(kit.rand()-.5)]
     samples.push({position,temperature:+(i===20),threshold:.19+.14*kit.rand(),fuel:3+kit.rand(),x,z})
     const point=root.localToWorld(new Vector3(...position))
     const port={position:point.toArray(),width:.39,height:.23+.41*kit.rand(),
-      depth:far?.87:.5,phase:37*kit.rand(),tilt:[(kit.rand()-.5)*.51,(kit.rand()-.5)*.34],gain:0}
+      depth:far?.87:.64,phase:37*kit.rand(),tilt:[(kit.rand()-.5)*.51,(kit.rand()-.5)*.34],gain:0}
     if(i<slots)ports.push(port)
     samples[i].world=point
   }
@@ -181,23 +218,36 @@ export async function roof(kit,ports,far,renderer,wind){
       const age=t-start[i],p=ports[i%slots],{world,fuel}=samples[i]
       const feed=.71+.19*Math.sin(5.3*t+p.phase)+.1*Math.sin(t*7.9+i)
       const gain=feed*smooth(0,.44,age)*(1-smooth(.86,fuel*.81,age))
+      // The centre of the glowing strip climbs with the retreating ends.
+      const distance=front(i,fuel,age)
+      const y=world.y-.548*distance,z=world.z+.836*distance
       layers.cell(i,age,fuel)
       if(far){
         // Collapse rows into a single moving port per column.
         if(gain>0){
           const w=gain/(p.gain+gain)
-          p.position[1]+=(world.y-p.position[1])*w
-          p.position[2]+=(world.z-p.position[2])*w
+          p.position[1]+=(y-p.position[1])*w
+          p.position[2]+=(z-p.position[2])*w
         }
         p.gain+=gain
-      }else p.gain=gain
-      center.addScaledVector(world,gain)
+      }else{
+        p.position[1]=y
+        p.position[2]=z
+        p.gain=gain
+      }
+      center.x+=world.x*gain
+      center.y+=y*gain
+      center.z+=z*gain
       sum+=gain
     }
     if(far)for(let i=0;i<cols;i++)ports[i].gain=Math.min(1.44,.68*ports[i].gain)
     layers.commit()
     emit(t,samples,start,sum)
     center.multiplyScalar(1/Math.max(.001,sum))
+    if(bounce){
+      bounce.position.set(center.x,1.35,1.57)
+      bounce.intensity=3.8*sum/n
+    }
     return sum/n
   }
 }

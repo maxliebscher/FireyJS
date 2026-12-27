@@ -39,7 +39,7 @@ stars.setAttribute('color',new T.Float32BufferAttribute(colors,3))
 scene.add(new T.Points(stars,new T.PointsMaterial({vertexColors:true,size:1.13,sizeAttenuation:false,fog:false})))
 scene.add(new T.HemisphereLight(0x809ed9,0x29202f,.38))
 const moon=new T.DirectionalLight(0x77aaff,.95)
-moon.position.set(-4,5,-4)
+moon.position.set(-5,5,2.4)
 scene.add(moon)
 
 scene.add(woodland().object)
@@ -67,13 +67,13 @@ function draw(){
   air[0]=wind.valueAsNumber
   for(let i=0;i<effects.length;i++)effects[i].update(seconds)
   const close=view.selectedIndex===1
-  const distance=view.selectedIndex===2?10:night?(close?2.2:5.2):key==='thatch'?(close?1.83:4.15):close?(arrow?.83:1.75):3.1
+  const distance=view.selectedIndex===2?10:night?(close?2.2:5.2):key==='thatch'?(close?2.16:5.25):close?(arrow?.83:1.75):3.1
   target.set(0,key==='torch'?1.5:key==='brazier'?.66:night?.56:.4,0)
   if(arrow||key==='torch')effects[0].light.getWorldPosition(target)
   if(arrow)target.x-=.31
   if(night&&!close)target.y=.74
   if(key==='thatch')target.y=close?1.45:1.13
-  camera.position.set(target.x+distance*.21,close?target.y+.24:1.7,target.z+distance*Math.max(1,.95/camera.aspect))
+  camera.position.set(target.x+distance*(key==='thatch'?.43:.21),close?target.y+.24:1.7,target.z+distance*Math.max(1,.95/camera.aspect))
   camera.lookAt(target)
   renderer.render(scene,camera)
   clock.value=seconds
