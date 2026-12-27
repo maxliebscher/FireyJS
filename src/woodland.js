@@ -49,7 +49,7 @@ export function woodland(seed=427){
     const z=i<9?-(x<0?2.45:.65)-rand()*3.4:-4-rand()*18
     return {x,z,h:(3+rand()*6)*(Math.abs(x-.21*z)<3.3&&z<-4?.48:1),r:.059+rand()*.132,bare:.16+rand()*.34,phase:rand()*TAU}
   })
-  const boles=new CylinderGeometry(.19,1,1,10,5)
+  const boles=new CylinderGeometry(.024,1,1,10,5)
   const p=boles.attributes.position
   for(let i=0;i<p.count;i++){
     const y=p.getY(i)+.5
@@ -72,6 +72,7 @@ export function woodland(seed=427){
     o.scale.y=l
     o.position.set(x-(l*.39+r*.36)*Math.cos(a),h*(.12+.47*rand()),z+(l*.39+r*.36)*Math.sin(a))
   })
+  // Short upright sprays cover the terminal leader above the whorls.
   const leaves=kit.surface(0x607855,.92,0,{map:bough(kit),alphaTest:.28,side:DoubleSide,alphaToCoverage:true})
   const axis=new Vector3(1,0,0),twist=new Quaternion(),dir=new Vector3()
   // Fold the nearest cards about their central branch. End-on views
@@ -85,8 +86,8 @@ export function woodland(seed=427){
   function place(o,i,c){
     const {x,z,h,bare,phase,r}=trees[Math.floor(i/74)]
     const t=(i%74+rand())/74,a=phase+i*2.4+rand()*.73
-    const length=h*(.032+.227*(1-t)**.82)*(.73+.38*rand())
-    dir.set(Math.cos(a),.52*t-.38+rand()*.29,Math.sin(a)).normalize()
+    const length=h*(.041+.227*(1-t)**.82)*(.73+.38*rand())
+    dir.set(Math.cos(a),.52*t-.38+rand()*.29+Math.max(0,t-.86)*6,Math.sin(a)).normalize()
     o.position.set(x+.36*r*(bare+t*(1-bare))**2,h*(bare+t*(1-bare)),z).addScaledVector(dir,length*.49)
     o.quaternion.setFromUnitVectors(axis,dir).multiply(twist.setFromAxisAngle(axis,rand()*TAU))
     o.scale.set(length,length*.77,1)
@@ -135,11 +136,12 @@ function litter(kit,contacts){
     const grain=dirt(11*x,11*z),clump=dirt(x*1.8,z*1.8)
     const lane=Math.abs(x-.42*Math.sin(z*1.7)+grain*.077)
     const track=Math.exp(-90*(lane-.64)**2)
-    const a=32+49*grain+76*clump+62*rand()+track*76
+    const rut=Math.exp(-370*(lane-.64)**2)
+    const a=29+51*grain+82*clump+66*rand()+track*101-rut*88
     c[0]=a;c[1]=a*(.79+.1*clump);c[2]=a*(.53+.18*grain)
   }),1536,1536)
   const {data,width}=floor.image
-  for(let i=0;i<37000;i++){
+  for(let i=0;i<60000;i++){
     const x=rand()*width,y=rand()*width,a=rand()*TAU
     const l=2+rand()*10,tint=.48+rand()*.82
     for(let j=0;j<l;j++){
@@ -179,17 +181,19 @@ function litter(kit,contacts){
     c.multiplyScalar(.15+rand()*.97)
   })
   sticks.receiveShadow=true
-  const blade=new PlaneGeometry(1,1)
-  blade.attributes.position.setX(0,-.09).setX(1,.09)
+  const blade=new PlaneGeometry(1,1,1,2)
+  blade.attributes.position.setX(0,-.04).setX(1,.04).setZ(0,-.31).setZ(1,-.31)
+  blade.attributes.position.setZ(2,-.028).setZ(3,-.028)
+  blade.computeVertexNormals()
   const grass=kit.surface(0x92814d,.95,0,{side:DoubleSide})
   const blades=kit.instances(object,blade,grass,4600,(o,i,c)=>{
     const j=Math.floor(i/20)
     const x=5.8*Math.sin(27.5*j),z=3.1*Math.cos(j*11.517)-1.4
-    o.position.set(x+.17*rand(),.029,z+.17*rand())
-    o.rotation.set(-.93+rand()*.74,TAU*rand(),.47-rand(),'YXZ')
-    o.scale.set(.005+.008*rand(),.079+.14*rand(),1)
+    o.position.set(x+.096*rand(),.029,z+.096*rand())
+    o.rotation.set(-.61+rand()*.58,TAU*rand(),.47-rand(),'YXZ')
+    o.scale.set(.006+.009*rand(),.079+.14*rand(),.052+.194*rand())
     o.position.y=.43*o.scale.y*Math.cos(o.rotation.x)*Math.cos(o.rotation.z)
-    if(Math.abs(x)<.96||Math.abs(z)<.79)o.scale.setScalar(.0001)
+    if(Math.abs(x)<.96||Math.abs(z)<.79)o.position.z-=4.6
     c.multiplyScalar(.3+.81*rand())
   })
   blades.receiveShadow=true

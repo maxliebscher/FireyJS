@@ -5,6 +5,7 @@ import * as T from 'three'
 import { createOutdoorFire, outdoorPresets } from 'fireyjs/outdoor'
 
 const params=new URLSearchParams(location.search)
+const quality=['preview','high'].includes(params.get('quality'))?params.get('quality'):'balanced'
 const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -22,7 +23,7 @@ const sky=new T.Mesh(new T.SphereGeometry(56,32,16),new T.ShaderMaterial({
   fragmentShader:`
     varying float altitude;
     void main(){
-      vec3 horizon=vec3(.023,.055,.116);
+      vec3 horizon=mix(vec3(.008,.019,.05),vec3(.023,.055,.116),smoothstep(.0,.11,altitude));
       gl_FragColor=vec4(mix(horizon,vec3(.001,.002,.013),smoothstep(.0,.44,altitude)),1.);
       #include <colorspace_fragment>
     }`
@@ -65,6 +66,11 @@ const [preset,view,far,haze,cost,play,clock,time,wind]=
   ['preset','view','far','haze','cost','play','clock','time','wind'].map(id=>document.getElementById(id))
 names.forEach((name,i)=>preset.add(new Option(labels[i],name)))
 if(names.includes(params.get('preset')))preset.value=params.get('preset')
+view.selectedIndex=Math.max(0,['eye','close','distant'].indexOf(params.get('view')))
+if(params.has('clean')){
+  document.querySelector('header').hidden=true
+  document.querySelector('footer').hidden=true
+}
 far.checked=params.has('far')
 haze.checked=params.has('haze')
 let seconds=Number(params.get('t')??(preset.value==='arrow'?.63:2.1))
@@ -73,7 +79,8 @@ const effects=[],air=[1.2,0],target=new T.Vector3()
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  const scale=Math.min(1,960/innerWidth,640/innerHeight)
+  const budget=quality==='preview'?960:quality==='high'?3840:1920
+  const scale=Math.min(devicePixelRatio,budget/innerWidth,budget*.667/innerHeight)
   renderer.setSize(innerWidth*scale,innerHeight*scale,false)
   draw()
 }
@@ -107,9 +114,11 @@ function draw(){
   play.textContent=playing?'Pause':'Play'
   const info=renderer.info.render
   cost.textContent=info.triangles.toLocaleString('en')+' triangles · '+info.calls+' draws · scene'
+  document.body.dataset.ready='true'
 }
 async function load(){
   ready=false
+  document.body.dataset.ready='false'
   preset.disabled=far.disabled=haze.disabled=true
   cost.textContent='Preparing fire…'
   for(const effect of effects)effect.dispose()
@@ -118,7 +127,7 @@ async function load(){
   clock.max=key==='arrow'?3:key==='thatch'?8:key==='charcoal'||key==='bonfire'?47:22
   const layout=key==='night'?[['bonfire',0,0],['brazier',-1.86,-1],['embers',1.64,.42]]:[[key,0,0]]
   for(const [name,x,z] of layout){
-    const effect=await createOutdoorFire({renderer,preset:name,wind:air,quality:'preview',
+    const effect=await createOutdoorFire({renderer,preset:name,wind:air,quality,
       seed:6138+effects.length,far:far.checked,heatHaze:haze.checked})
     if(!effects.length&&!far.checked){
       const lamp=effect.light
