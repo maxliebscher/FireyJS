@@ -1,4 +1,4 @@
-import { BoxGeometry, DodecahedronGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
+import { BoxGeometry, TetrahedronGeometry, DodecahedronGeometry, Vector3, MeshPhysicalMaterial, Object3D, Vector2 } from 'three'
 import { createFire } from './fire.js'
 import { createIgnition } from './ignition.js'
 import { workshop, pixels, metal } from './workshop.js'
@@ -25,6 +25,7 @@ function basket(kit,far){
   if(far)kit.cylinder(root,iron,0,.58,0,.4,.39,.033,10,true)
   else for(const [r,y] of [[.28,.245],[.36,.476],[.394,.58]])kit.ring(root,iron,0,y,0,r,.017)
   batchRigid(kit,root)
+  root.traverse(part=>{if(part.material===iron)part.castShadow=true})
 }
 
 // Precompute arrival times once with the same neighbour heat transfer as
@@ -170,8 +171,8 @@ async function wake(kit,renderer,far,wind){
         smoke?.put(x,y,z,x,y,z,r,r*1.35,.174,.149,.138,.26*(1-age/.42),age,1+phi)
       }
       if(dt>=0&&dt<.59){
-        const x=dt*a*Math.cos(phi),z=dt*a*Math.sin(phi),y=.04+dt*(.53+b*2.15-4.905*dt)
-        if(y>0)cloud.put(x,y,z,x*.93,y*.93,z*.93,.006,.006,5,1.4,.08,1-dt/.59,dt,b)
+        const x=dt*(.34+1.53*a)*Math.cos(phi),z=dt*(.34+1.53*a)*Math.sin(phi),y=.04+dt*(.69+b*2.21-4.905*dt)
+        if(y>0)cloud.put(x,y,z,x*.85,y*.89,z*.85,.008,.008,5,1.4,.08,1-dt/.59,dt,b)
       }
     }
     cloud.commit()
@@ -179,12 +180,46 @@ async function wake(kit,renderer,far,wind){
   }
 }
 
-async function flakes(kit,wind,far,renderer){
+// A loose scatter over the darker structural bed. Heat varies across
+// individual clinker faces while the surface ash stays matte.
+function clinker(kit,y,r,bowl){
+  const rand=kit.rand,noise=periodic(32,kit.seed+29)
+  const map=kit.map(pixels(64,(u,v,c)=>{
+    const vein=noise(u*8,v*8)+.22*noise(u*32,v*32)
+    const value=255*(1-smooth(.34,.66,vein))
+    c[0]=value;c[1]=value*.71;c[2]=value*.45
+  }),64,64)
+  const mat=kit.surface(0x413731,.98,0,{emissive:0xff4606,emissiveMap:map})
+  const shape=new DodecahedronGeometry()
+  kit.instances(kit.object,shape,mat,113,(o,i)=>{
+    const a=2.4*i,d=Math.sqrt(rand())*r*(bowl?.91:.88)
+    const size=.013+.041*rand()
+    o.position.set(d*Math.cos(a),y+(bowl?.076:.042)+.45*size,d*Math.sin(a))
+    o.scale.set(size,.63*size,.84*size)
+    o.rotation.set(rand(),rand()*TAU,rand())
+  })
+  const powder=kit.surface(0xb1a291,.99)
+  kit.instances(kit.object,new TetrahedronGeometry(),powder,237,(o,i,c)=>{
+    const a=TAU*rand(),d=r*(bowl?.94:.71+.55*rand())
+    o.position.set(d*Math.cos(a),y+(bowl?.068:d>r?.002:.014),d*Math.sin(a))
+    o.scale.set(.008+.036*rand(),.004+.008*rand(),.022*rand())
+    o.rotation.y=a+rand()
+    c.multiplyScalar(.19+.76*rand())
+  })
+  map.repeat.set(.56,.56)
+  return (t,power)=>{
+    mat.emissiveIntensity=power*(.66+.23*Math.sin(t*2.7)+.09*Math.sin(t*4.76))
+    map.offset.set(.043*Math.sin(t*1.6),.036*Math.sin(t*2.17))
+  }
+}
+
+async function flakes(kit,wind,far,renderer,bowl){
   const sparks=await makeCloud({renderer,capacity:far?5:35})
   kit.own(sparks)
   kit.object.add(sparks.mesh)
   const n=far?14:104,o=new Object3D()
-  const ash=kit.instances(kit.object,new BoxGeometry(),kit.surface(0xd2c7af),n,(_,i,c)=>c.multiplyScalar(.52+kit.rand()))
+  const ash=kit.instances(kit.object,new TetrahedronGeometry(),kit.surface(0x958879),n,(_,i,c)=>c.multiplyScalar(.52+kit.rand()))
+  ash.visible=!bowl
   const samples=Float32Array.from({length:n*4},kit.rand)
   ash.frustumCulled=false
   return (t,fuel)=>{
@@ -193,14 +228,20 @@ async function flakes(kit,wind,far,renderer){
       const age=(t/(1.7+c*2)+a)%1,lift=age*(1-age)
       o.position.set((b-.5)*.62+age*wind[0]+.13*Math.sin(t*3+a*31),.064+lift*(1+4*c),
         (d-.5)*.58+age*wind[1]+.11*Math.sin(t*2+b*31))
-      if(i%3===0&&age<.7){
+      if(bowl){
+        o.position.x*=.62
+        o.position.y+=.36
+        o.position.z*=.62
+      }
+      if(i%3===0&&age<.68){
         const {x,y,z}=o.position
         const heat=(1-age/.7)*smooth(0,.064,age)*fuel
-        sparks.put(x,y,z,x-wind[0]*.013,y-.022,z-wind[1]*.013,.009,.009,
-          6,1.52*heat,.083,heat,age,d)
+        sparks.put(x,y,z,x-wind[0]*.009,y-.024*(1-2*age),z-wind[1]*.009,.005,.005,
+          9,2.1*heat,.083,heat*1.65,age,d)
       }
+      if(bowl)continue
       o.rotation.set(t*4+a*31,b*63,t*(2+5*d))
-      o.scale.set(.024,.003,.031).multiplyScalar(lift*(2+4*d))
+      o.scale.set(.006,.001,.012).multiplyScalar(lift*(2+4*d))
       o.updateMatrix()
       ash.setMatrixAt(i,o.matrix)
     }
@@ -221,9 +262,9 @@ export async function createOutdoorFire({
   if(hand&&carry!=null&&typeof carry!=='function')throw TypeError('Expected a carry function')
   const profile=hand||arrow?'torch':bowl?'brazier':spent?'embers':'campfire'
   const root=kit.group(),ports=[],center=new Vector3(),previous=new Vector3()
-  const height=hand?.63:arrow?.29:bowl?.95:straw?.7:spent?.48:1.31
-  const width=hand?.35:arrow?.15:bowl?.78:spent?.83:1.11
-  let fire,logs,pile,cloth,move,trail,drift,spread,bed,disposed=false
+  const height=hand?.63:arrow?.54:bowl?.95:straw?.7:spent?.48:1.31
+  const width=hand?.35:arrow?.235:bowl?.78:spent?.83:1.11
+  let fire,logs,coals,pile,cloth,move,trail,drift,spread,bed,disposed=false
   function dispose(){
     if(disposed)return
     disposed=true
@@ -282,19 +323,21 @@ export async function createOutdoorFire({
         await prepareCarbon(kit,renderer,quality,grain)
         logs=hearth(kit,object,{y,radius:r,spent,logs:spent?4:5})
       }
-      if(ash)drift=await flakes(kit,wind,far,renderer)
+      if(!far&&(spent||bowl))coals=clinker(kit,y,r,bowl)
+      if(ash||bowl&&!far)drift=await flakes(kit,wind,far,renderer,bowl)
     }
     const bonfire=preset==='bonfire'
     fire=await createFire({renderer,preset:profile,seed,quality:far?'preview':quality,
       ports:straw?ports:undefined,width,height,wind,particles:!far&&!arrow,
-      coldStart:bowl||bonfire,smoke:straw?.43:undefined})
+      coldStart:bowl||bonfire,smoke:straw?.43:spent?.23:hand?.31:bowl?.32:.46})
     mount.add(fire.object)
     // A seek supplies the entire wind sample. Do not retain earlier
     // renderer calls as weather history when reconstructing this shot.
     fire.state.instantWind=true
+    fire.state.underlight=true
     const light=fire.light
     light.distance=arrow?3.5:hand?5:spent?4:8
-    const flux=arrow?3:hand?3.4:spent?5:bowl?4.2:3.85
+    const flux=arrow?1.85:hand?3.4:spent?5:bowl?3.48:3.85
     const shimmer=heatHaze&&!far?haze(kit,mount,height):null
     const patch={wind:[0,0],intensity:1}
     const state={time:0,fuel:1,settled:0,power:0}
@@ -318,14 +361,14 @@ export async function createOutdoorFire({
         move(t)
         trail(t)
         const flight=1-smooth(impact,impact+.17,t)
-        vx=3.1*flight
-        fire.object.rotation.z=flight*(.73+.47*Math.atan2(4.786-9.81*t,6))
+        vx=.73*flight
+        fire.object.rotation.z=flight*(1.17+.86*Math.atan2(4.786-9.81*t,6))
       }
       const coverage=straw?spread(t,center):1
       if(straw)fire.setPorts(ports)
       const fuel=state.fuel=bonfire?1-smooth(1,18,t):spent?1-smooth(1,46,t):1
-      drift?.(t,fuel)
-      patch.intensity=bonfire?smooth(.012,.43,fuel):spent?fuel:arrow?.74+.26*smooth(impact,impact+.21,t):1
+      drift?.(t,bowl?smooth(.21,.92,t):fuel)
+      patch.intensity=bonfire?smooth(.012,.43,fuel):spent?fuel:arrow?1.38-.63*smooth(impact,impact+.28,t):1
       if(straw&&coverage===0)patch.intensity=0
       patch.wind[0]=wind[0]-vx*2.15
       patch.wind[1]=wind[1]-vz*2.15
@@ -333,11 +376,12 @@ export async function createOutdoorFire({
       const f=fire.update(t)
       const ignition=smooth(0,.15,t)
       const glow=bonfire?ignition*(.71+.29*fuel)*(1-smooth(18,47,t)):bowl?ignition:f.power
+      coals?.(t,glow)
       state.power=f.power*coverage
       cloth?.(t,f.power,fuel,glow)
       if(logs){
         kit.carbon.respond(f,logs.radius,width)
-        logs.update(t,glow,spent?1:fuel)
+        logs.update(t,glow*(spent?1.19:1),spent?1:fuel)
         state.settled=logs.settled
       }
       if(bed){
@@ -351,7 +395,7 @@ export async function createOutdoorFire({
       light.position.copy(center)
       light.position.x+=width*(source?.x??0)*.55+height*f.draftX*.21
       light.position.z+=width*(source?.z??0)*.55+height*f.draftZ*.21
-      light.position.y+=height*(.13+.21*hot+.18*(source?.y??0))
+      light.position.y+=height*((spent?.31:.13)+.21*hot+.18*(source?.y??0))
       const flame=straw?coverage*4*f.radiance:light.intensity
       const coal=bonfire||bowl?.23*glow:spent?.14*glow:0
       light.intensity=(flame+coal)*pulse*flux

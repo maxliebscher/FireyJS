@@ -1,4 +1,5 @@
 import { woodland } from '../src/woodland.js'
+import { random } from '../src/math.js'
 import * as T from 'three'
 import { createOutdoorFire, outdoorPresets } from 'fireyjs/outdoor'
 
@@ -8,8 +9,34 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 document.body.append(renderer.domElement)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.012,70)
-scene.background=new T.Color(0x172842)
-scene.fog=new T.FogExp2(0x20304a,.057)
+scene.fog=new T.FogExp2(0x16263f,.061)
+const sky=new T.Mesh(new T.SphereGeometry(56,32,16),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  vertexShader:`
+    varying float altitude;
+    void main(){
+      altitude=normalize(position).y;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader:`
+    varying float altitude;
+    void main(){
+      vec3 horizon=vec3(.023,.055,.116);
+      gl_FragColor=vec4(mix(horizon,vec3(.001,.002,.013),smoothstep(.0,.44,altitude)),1.);
+      #include <colorspace_fragment>
+    }`
+}))
+scene.add(sky)
+const rand=random(825),stars=new T.BufferGeometry(),positions=[],colors=[]
+for(let i=0;i<3800;i++){
+  const az=(rand()-.5)*2.8,h=.052+rand()*.95
+  const gain=.08+.88*rand()**6
+  positions.push(43*Math.sin(az)*Math.cos(h),43*Math.sin(h),-43*Math.cos(az)*Math.cos(h))
+  colors.push(gain*.72,gain*.81,gain)
+}
+stars.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+stars.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+scene.add(new T.Points(stars,new T.PointsMaterial({vertexColors:true,size:1.13,sizeAttenuation:false,fog:false})))
 scene.add(new T.HemisphereLight(0x809ed9,0x29202f,.38))
 const moon=new T.DirectionalLight(0x77aaff,.95)
 moon.position.set(-4,5,-4)
@@ -70,7 +97,8 @@ async function load(){
       const lamp=effect.light
       lamp.castShadow=true
       lamp.shadow.mapSize.set(256,256)
-      lamp.shadow.radius=3
+      lamp.shadow.radius=7
+      lamp.shadow.intensity=.44
       lamp.shadow.camera.near=.04
       lamp.shadow.normalBias=.018
       lamp.shadow.bias=-.0008

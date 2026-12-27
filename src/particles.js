@@ -76,6 +76,12 @@ const smoke = softContact => `
   float litSide = .42*shoulder+eddy.x*.86+fold.z*.43-.17*soft;
   float light = clamp(.89+litSide-billow*.27,.17,1.54);
   vec3 color = detail.rgb*light + vec3(.034,.041,.067)*max(.0,litSide);
+  if(fyInfo.w>0.0){
+    // A lower shoulder catches the fire. Upper edges see the sky.
+    float scatter=exp(-age*5.7)*max(.0,.84-.61*p.y+eddy.w*.58+fold.x*.27);
+    color=color+vec3(1.48,.46,.094)*scatter*fyInfo.w;
+    billow=billow*(.93+.49*fold.x+.47*eddy.w);
+  }
   if (fyInfo.y == 1.0) { color = vec3(age,1.0-age,0.0); }
   if(phase<0.0){
     // Cool smoke follows a connected filament before breaking into eddies.
@@ -144,7 +150,8 @@ export async function makeCloud({ renderer, capacity, soot = false, sceneDepth, 
     bound = Math.max(bound,Math.abs(x),Math.abs(y),Math.abs(z),Math.abs(x2),Math.abs(y2),Math.abs(z2),width,height)
     count++
   }
-  function commit(debug = 0,filaments=0) {
+  function commit(debug = 0,filaments=0,light=0) {
+    fyInfo.w=light
     fyInfo.x=filaments
     fyInfo.y = debug === 6 ? 1 : 0
     mesh.visible = count > 0 && (debug === 0 || debug === 6)
@@ -492,7 +499,7 @@ export async function createParticles({renderer, seed, profile, tier, preset,spa
       }
     }
     sparks?.commit(debug)
-    vapor?.commit(debug,coals?1-smooth(.61,1.9,relit):0)
+    vapor?.commit(debug,coals?1-smooth(.61,1.9,relit):0,state.underlight?power*state.radiance:0)
   }
   return { sparks,vapor,update,dispose() { sparks?.dispose(); vapor?.dispose() } }
 }

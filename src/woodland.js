@@ -45,15 +45,15 @@ export function woodland(seed=427){
   }),128,128)
   const trees=Array.from({length:112},(_,i)=>{
     const x=i<9?((i%2?1:-1)*(2.6+rand()*3)):rand()*36-18
-    const z=i<9?-.3-rand()*4:-4-rand()*18
-    return {x,z,h:3+rand()*6,r:.07+rand()*.16,bare:.16+rand()*.34,phase:rand()*TAU}
+    const z=i<9?-(x<0?2.45:.65)-rand()*3.4:-4-rand()*18
+    return {x,z,h:(3+rand()*6)*(Math.abs(x-.21*z)<3.3&&z<-4?.48:1),r:.059+rand()*.132,bare:.16+rand()*.34,phase:rand()*TAU}
   })
   const boles=new CylinderGeometry(.19,1,1,10,5)
   const p=boles.attributes.position
   for(let i=0;i<p.count;i++){
     const y=p.getY(i)+.5
     const a=1+(y<.01?.84:.19)*noise(p.getX(i)*8+y,p.getZ(i)*9)
-    p.setXYZ(i,p.getX(i)*a+y*y*.78,y-.5,p.getZ(i)*a)
+    p.setXYZ(i,p.getX(i)*a+y*y*.36,y-.5,p.getZ(i)*a)
   }
   boles.computeVertexNormals()
   const trunks=kit.instances(object,boles,kit.surface(0x796f63,.94,0,{map:bark,bumpMap:bark,bumpScale:.014}),trees.length,(o,i,c)=>{
@@ -65,21 +65,21 @@ export function woodland(seed=427){
   trunks.castShadow=trunks.receiveShadow=true
   kit.instances(object,new CylinderGeometry(.004,.023,1,5),trunks.material,trees.length*12,(o,i)=>{
     const {x,z,h,r}=trees[Math.floor(i/12)],a=rand()*TAU
-    const l=.18+rand()*.45
+    const l=.085+rand()*.36
     o.rotation.set(0,a,1.3+rand()*.68,'YXZ')
     o.scale.y=l
-    o.position.set(x-(l*.46+r*.59)*Math.cos(a),h*(.12+.47*rand()),z+(l*.46+r*.59)*Math.sin(a))
+    o.position.set(x-(l*.39+r*.36)*Math.cos(a),h*(.12+.47*rand()),z+(l*.39+r*.36)*Math.sin(a))
   })
   const leaves=kit.surface(0x607855,.92,0,{map:bough(kit),alphaTest:.28,side:DoubleSide,alphaToCoverage:true})
   const axis=new Vector3(1,0,0),twist=new Quaternion(),dir=new Vector3()
   kit.instances(object,new PlaneGeometry(),leaves,trees.length*74,(o,i,c)=>{
     const {x,z,h,bare,phase}=trees[Math.floor(i/74)]
     const t=(i%74+rand())/74,a=phase+i*2.4+rand()*.73
-    const length=h*(.027+.209*(1-t)**.82)*(.73+.38*rand())
+    const length=h*(.032+.227*(1-t)**.82)*(.73+.38*rand())
     dir.set(Math.cos(a),.52*t-.38+rand()*.29,Math.sin(a)).normalize()
-    o.position.set(x,h*(bare+t*(1-bare)),z).addScaledVector(dir,length*.49)
+    o.position.set(x+.36*trees[Math.floor(i/74)].r*(bare+t*(1-bare))**2,h*(bare+t*(1-bare)),z).addScaledVector(dir,length*.49)
     o.quaternion.setFromUnitVectors(axis,dir).multiply(twist.setFromAxisAngle(axis,rand()*TAU))
-    o.scale.set(length,length*.88,1)
+    o.scale.set(length,length*.77,1)
     c.multiplyScalar(.34+.68*rand())
   })
   const granite=kit.map(pixels(128,(u,v,c)=>{
@@ -140,14 +140,14 @@ function litter(kit){
   ground.receiveShadow=true
   const fringe=kit.mesh(object,new PlaneGeometry(80,80),kit.surface(0x312c29),0,-.013,0)
   fringe.rotation.x=-Math.PI/2
-  const debris=kit.surface(0x896745)
+  const debris=kit.surface(0x61442d)
   const sticks=kit.instances(object,new BoxGeometry(),debris,1300,(o,i,c)=>{
     const x=rand()*11-5.5,z=rand()*8-5.5
-    const twig=i<230,w=twig?.006+.012*rand():.005
+    const twig=i<230,w=twig?.005+.007*rand():.005
     const lane=Math.abs(x-.42*Math.sin(z*1.7))
     o.position.set(x,w*.37,z)
     o.rotation.set(0,rand()*TAU,rand()*.58)
-    o.scale.set(w,w,(twig?.32:.097)*(.28+rand()))
+    o.scale.set(w,w,(twig?.19:.097)*(.28+rand()))
     if(Math.abs(lane-.64)<.14||dirt(x,z)<.27)o.scale.multiplyScalar(.23)
     c.multiplyScalar(.15+rand()*.97)
   })
@@ -160,8 +160,9 @@ function litter(kit){
     const x=5.8*Math.sin(27.5*j),z=3.1*Math.cos(j*11.517)-1.4
     o.position.set(x+.17*rand(),.029,z+.17*rand())
     o.rotation.set(-.93+rand()*.74,TAU*rand(),.47-rand(),'YXZ')
-    o.scale.set(.008+.012*rand(),.086+.21*rand(),1)
-    if(Math.abs(x)<.96||Math.abs(z)<.79)o.scale.setScalar(0)
+    o.scale.set(.005+.008*rand(),.079+.14*rand(),1)
+    o.position.y=.43*o.scale.y*Math.cos(o.rotation.x)*Math.cos(o.rotation.z)
+    if(Math.abs(x)<.96||Math.abs(z)<.79)o.scale.setScalar(.0001)
     c.multiplyScalar(.3+.81*rand())
   })
   blades.receiveShadow=true
