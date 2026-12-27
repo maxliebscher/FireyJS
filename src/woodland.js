@@ -124,6 +124,7 @@ export function woodland(seed=427){
     stones.receiveShadow=true
   }
   litter(kit,contacts)
+  understory(kit,contacts)
   return kit
 }
 
@@ -197,4 +198,35 @@ function litter(kit,contacts){
     c.multiplyScalar(.3+.81*rand())
   })
   blades.receiveShadow=true
+}
+
+// Tapered pairs of leaflets share one bent cutout per frond.
+function understory(kit,contacts){
+  const rand=random(kit.seed+13)
+  const map=kit.map(pixels(128,(u,v,c)=>{
+    const x=Math.abs(u-.5),f=(v-x*.37)*17
+    const lobe=Math.sin(Math.PI*(f-Math.floor(f)))
+    const width=.39*Math.sin(Math.PI*(.11+.89*v))*(.84+.16*Math.sin(f*13))
+    c[0]=96+rand()*74
+    c[1]=136+rand()*98
+    c[2]=67+rand()*41
+    c[3]=x<.013||v>.12&&x<width*lobe**.63?255:0
+  }),128,128,true)
+  const leaf=new PlaneGeometry(1,1,1,4),p=leaf.attributes.position
+  for(let i=0;i<p.count;i++){
+    const t=p.getY(i)+.5
+    p.setXYZ(i,p.getX(i),t-.83*t*t,t**1.5)
+  }
+  leaf.computeVertexNormals()
+  const spots=contacts.filter(o=>o.r>.16&&o.z>-8)
+  const fern=kit.surface(0x9b8270,.95,0,{map,side:DoubleSide,alphaTest:.39,alphaToCoverage:true})
+  const fronds=kit.instances(kit.object,leaf,fern,spots.length*22,(o,i,c)=>{
+    const {x,z,r}=spots[Math.floor(i/22)],a=Math.floor(i/11)*2.71
+    o.position.set(x+r*Math.cos(a),0,z+r*Math.sin(a))
+    o.rotation.set(-rand()*.36,i*2.4,.15-rand()*.3,'YXZ')
+    const length=.105+rand()*.29
+    o.scale.set(length*.36,length,length)
+    c.multiplyScalar(.48+rand()*.67)
+  })
+  fronds.receiveShadow=true
 }

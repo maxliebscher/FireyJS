@@ -156,3 +156,70 @@ test('seeded light repeats across instances without single-frame flashes',async(
     }finally{effect.dispose()}
   }
 })
+
+test('thatch loses straw, trails cooled smoke and restores every bundle on rewind',async()=>{
+  for(const far of [false,true]){
+    const effect=await createOutdoorFire({preset:'thatch',quality:'preview',far})
+    try{
+      const smoke=effect.object.getObjectByName('FireyJS • smoke')
+      const sparks=effect.object.getObjectByName('FireyJS • sparks')
+      const bundles=[]
+      effect.object.traverse(o=>{if(o.isInstancedMesh)bundles.push(o)})
+      const straw=bundles.find(o=>o.material.isMeshStandardMaterial)
+      const extent=()=>{
+        let length=0
+        const m=straw.instanceMatrix.array
+        for(let i=8;i<m.length;i+=16)length+=Math.hypot(m[i],m[i+1],m[i+2])
+        return length
+      }
+      const initial=extent()
+      assert.equal(smoke.geometry.instanceCount,0)
+      const burning=sample(effect,3.54)
+      assert.ok(extent()<initial*.95&&extent()>initial*.1)
+      assert.ok(smoke.geometry.instanceCount>0)
+      assert.ok(sparks.geometry.instanceCount>0)
+      effect.update(6.7)
+      assert.ok(smoke.geometry.instanceCount>0)
+      effect.update(12)
+      assert.ok(extent()<initial*.001)
+      assert.equal(smoke.geometry.instanceCount,0)
+      assert.equal(sparks.geometry.instanceCount,0)
+      assert.deepEqual(sample(effect,3.54),burning)
+      effect.update(0)
+      assert.equal(extent(),initial)
+    }finally{effect.dispose()}
+  }
+})
+
+test('arrow flame points back along the moving shaft and turns upright on impact',async()=>{
+  const effect=await createOutdoorFire({preset:'arrow'})
+  try{
+    const up=new Vector3(0,1,0),motion=new Vector3()
+    for(const t of [.22,.61,.94,1.19]){
+      effect.update(t)
+      motion.set(6,4.786-9.81*t,0).normalize()
+      assert.ok(up.clone().applyQuaternion(effect.fire.object.quaternion).dot(motion)<-.78)
+    }
+    effect.update(1.5)
+    assert.equal(effect.fire.object.rotation.z,0)
+  }finally{effect.dispose()}
+})
+
+test('woodland generates seeded cutout needles, rounded stone and shadow receivers',async()=>{
+  const {woodland}=await import('../src/woodland.js')
+  const kit=woodland()
+  try{
+    let needleMap,casters=0,receivers=0
+    kit.object.traverse(o=>{
+      if(o.material?.alphaTest&&o.material.map.image.width===512)needleMap=o.material.map
+      if(o.castShadow&&o.geometry.type==='IcosahedronGeometry')casters++
+      if(o.receiveShadow)receivers++
+    })
+    assert.ok(needleMap.isDataTexture)
+    let filled=0
+    const {data}=needleMap.image
+    for(let i=3;i<data.length;i+=4)if(data[i])filled++
+    assert.ok(filled>5000&&filled<data.length/8)
+    assert.ok(casters>0&&receivers>casters)
+  }finally{kit.dispose()}
+})

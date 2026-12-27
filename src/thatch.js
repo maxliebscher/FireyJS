@@ -251,4 +251,3 @@ export async function roof(kit,ports,far,renderer,wind){
     return sum/n
   }
 }
-
