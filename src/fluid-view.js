@@ -254,7 +254,10 @@ export function createFluidView(renderer,fire,{origin=new Vector3(),edge=1,smoke
       try{
         if(!reuseLight)illuminate.draw(renderer,light)
         renderer.setRenderTarget(sceneMap)
-        renderer.render(scene,camera)
+        // Our own target starts empty, whatever the host keeps on its canvas.
+        const {autoClear}=renderer
+        renderer.autoClear=true
+        try{renderer.render(scene,camera)}finally{renderer.autoClear=autoClear}
         u.eye.value.setFromMatrixPosition(camera.matrixWorld)
         u.rays.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
         volume.draw(renderer,medium)

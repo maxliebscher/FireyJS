@@ -712,6 +712,7 @@ export async function createMetalwork({renderer,preset='forge',seed=6138,quality
   }
   update(0)
   return {object,fire,preset,state,strip:plan.strip,body:plan.body,update,set,reset,ignite,extinguish,dispose,
+    get cooling(){return cooling},
     get needsFrame(){
       if(disposed)return false
       if(preset==='cast'||preset==='temper'){

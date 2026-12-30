@@ -5,7 +5,7 @@ import {
 import { reflectiveSurface } from './shader.js'
 import { batchRigid } from './batch.js'
 import { metal, stipple, pixels } from './workshop.js'
-import { clamp, periodic, random, TAU, smooth } from './math.js'
+import { clamp, periodic, random, TAU, smooth, sampleRandom } from './math.js'
 
 // Small sources use metres, all dimensions including the wick and nozzle.
 // The reflection is small enough to integrate the luminous wick as a
@@ -526,6 +526,9 @@ export function igniter(kit) {
   const envelope=kit.tube(mount,haze,points,.00048,24,7)
   haze.forceSinglePass=true
   for(const s of [-1,1])kit.sphere(mount,ion,s*.006824,0,0,.000183,.000298,.000266,10)
+  // The sequence of random(seed), kept as a number so a frame allocates nothing.
+  let cursor=0
+  const rnd=()=>sampleRandom(cursor=(cursor+0x6d2b79f5)|0)
   function animate(t,power,fuel,glow,palette,state) {
     const age=t-(state.burstAt??t)
     const arc=smooth(.064,.222,power)
@@ -534,7 +537,7 @@ export function igniter(kit) {
     const luminosity=power*arc
     ion.color.setRGB(17*luminosity,23*luminosity,46*luminosity)
     haze.opacity=.361*luminosity
-    const rnd=random(Math.floor(t*23)+kit.seed)
+    cursor=(Math.floor(t*23)+kit.seed)>>>0
     const bow=(rnd()-.31)*.00138+.00172*smooth(.0,.13,age)
     for(let i=0;i<=24;i++){
       const f=i/24, curve=Math.sin(Math.PI*f)
