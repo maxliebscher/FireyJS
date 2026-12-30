@@ -35,13 +35,17 @@ export async function createFireFixture({
     const assembly=await builders[preset](kit,preset,options.renderer)
     const {mount,animate,combustible,logs,ports,moving=[]}=assembly
     const movingParts=[...moving,mount]
+    // Builders which place their own ports still honour a requested size.
+    const sized=ports?.map(port=>({...port,
+      ...(options.width!==undefined&&{width:options.width}),
+      ...(options.height!==undefined&&{height:options.height})}))
     if(logs)movingParts.push(logs.object)
     if(!['candle','match','spark'].includes(preset))batchRigid(kit,object,movingParts)
     const body=combustible ? createThermalBody({material:combustible,seed,heat:.91,char:combustible==='wood'?.38:0}) : null
     const hot={power:1,cooling:0,oxygen:1},cold={power:0,cooling:.78,oxygen:0}
     const snapshot={},lastFuel=.018
     const wick=preset==='match'||preset==='candle'
-    fire=await createFire({preset,seed,ports,repeat,sparkPattern:preset==='spark'?'electrode':'flare',...options})
+    fire=await createFire({preset,seed,ports:sized,repeat,sparkPattern:preset==='spark'?'electrode':'flare',...options})
     mount.add(fire.object)
     const state={time:0,power:1,glow:1,fuel:1,lit:true,thermal:body?.state??null}
     let intensity=options.intensity??1
@@ -98,7 +102,7 @@ export async function createFireFixture({
       const embers=char&&!wick&&state.lit?smooth(.002,.124,state.fuel)*.76:0
       state.glow=Math.max(state.power,intensity*Math.max(embers,cooling*retained))
       if(char&&options.coldStart&&fire.state.ignitionAge!=null)state.glow*=smooth(0,.154,fire.state.ignitionAge)
-      if(logs)kit.carbon.respond(fire.state,logs.radius,ports?.[0]?.width??fire.profile.width)
+      if(logs)kit.carbon.respond(fire.state,logs.radius,sized?.[0]?.width??options.width??fire.profile.width)
       animate?.(time,state.power,state.fuel,state.glow,fire.state.palette,fire.state)
       if(logs)state.settled=logs.settled
       return state

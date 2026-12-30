@@ -200,28 +200,41 @@ export function createFluidFire(renderer,{quality='low',seed=1,cooling=.049,wind
     sinB+=w*Math.sin(b)
     cosB+=w*Math.cos(b)
   }
-  function stamp({center,half,radius,power=1,smoke=0,jet},block){
+  function put(i,j,k,d,{half,power=1,smoke=0,jet},block){
+    const t=4*(i+k%cols*n+size*(j+Math.floor(k/cols)*h))
+    if(block)data[t+3]=255
+    else{
+      const before=data[t]
+      data[t]=Math.max(before,255*Math.min(1,power*(half?1:1-d*d)))
+      if(!data[t+3]&&data[t]!==before)weigh(data[t]-before,i,j,k)
+      data[t+1]=Math.max(data[t+1],255*Math.min(1,smoke))
+      if(jet){
+        const weight=7*(half?1:1-d*d)
+        data[t+2]=(Math.round(jet[0]*weight)&15)|((Math.round(jet[1]*weight)&15)<<4)
+      }
+    }
+  }
+  // Cells are sampled at their centres. A shape that falls between them
+  // still takes the cell which holds its own centre.
+  const nearest=x=>Math.abs((Math.floor(x*n)+.5)/n-x)
+  function stamp(shape,block){
+    const {center,half,radius}=shape
     const x=center[0],y=center[1],z=center[2]
-    const a=half?.[0]??radius,b=half?.[1]??radius,c=half?.[2]??radius
+    let a=half?.[0]??radius,b=half?.[1]??radius,c=half?.[2]??radius
+    if(block&&half){a=Math.max(a,nearest(x));b=Math.max(b,nearest(y));c=Math.max(c,nearest(z))}
+    let covered=false
     for(let k=Math.max(0,Math.floor((z-c)*n));k<Math.min(n,(z+c)*n);k++)
     for(let j=Math.max(0,Math.floor((y-b)*n));j<Math.min(h,(y+b)*n);j++)
     for(let i=Math.max(0,Math.floor((x-a)*n));i<Math.min(n,(x+a)*n);i++){
       const d=Math.hypot(((i+.5)/n-x)/a,((j+.5)/n-y)/b,((k+.5)/n-z)/c)
       if(!half&&d>1)continue
       if(block&&half&&(Math.abs((i+.5)/n-x)>a||Math.abs((j+.5)/n-y)>b||Math.abs((k+.5)/n-z)>c))continue
-      const t=4*(i+k%cols*n+size*(j+Math.floor(k/cols)*h))
-      if(block)data[t+3]=255
-      else{
-        const before=data[t]
-        data[t]=Math.max(before,255*Math.min(1,power*(half?1:1-d*d)))
-        if(!data[t+3]&&data[t]!==before)weigh(data[t]-before,i,j,k)
-        data[t+1]=Math.max(data[t+1],255*Math.min(1,smoke))
-        if(jet){
-          const weight=7*(half?1:1-d*d)
-          data[t+2]=(Math.round(jet[0]*weight)&15)|((Math.round(jet[1]*weight)&15)<<4)
-        }
-      }
+      covered=true
+      put(i,j,k,d,shape,block)
     }
+    if(covered||half||!(radius>0))return
+    const i=Math.floor(x*n),j=Math.floor(y*n),k=Math.floor(z*n)
+    if(i>=0&&i<n&&j>=0&&j<h&&k>=0&&k<n)put(i,j,k,0,shape,block)
   }
   function mark(i,j,k){data[4*(i+k%cols*n+size*(j+Math.floor(k/cols)*h))+3]=255}
   for(const s of obstacles){

@@ -29,7 +29,11 @@ function readFireWeatherInto(signals, out, windValue, includeWaterLevel) {
     hasDirection = finite(dx) && finite(dz)
   }
   const magnitude = finite(speed) ? Math.max(0, speed) : 1
-  if (hasDirection && magnitude > 0) {
+  if (magnitude === 0) {
+    // Calm is a reading of its own. Only missing data leaves wind unset.
+    windValue[0] = windValue[1] = 0
+    out.wind = windValue
+  } else if (hasDirection) {
     const length = Math.hypot(dx, dz)
     if (length > 1e-8) {
       windValue[0] = dx / length * magnitude
@@ -68,7 +72,8 @@ export function readFireWeather(signals, { includeWaterLevel = false } = {}) {
   const weather = {}
   const wind = [0, 0]
   readFireWeatherInto(signals, scratch, wind, includeWaterLevel)
-  if (scratch.wind) weather.wind = wind
+  // Calm carries no wind to apply here. The module adapter still sends it on.
+  if (scratch.wind && (wind[0] || wind[1])) weather.wind = wind
   if (scratch.rain !== undefined) weather.rain = scratch.rain
   if (scratch.wetness !== undefined) weather.wetness = scratch.wetness
   if (scratch.snow !== undefined) weather.snow = scratch.snow
@@ -220,6 +225,9 @@ export function createFireModule({
   let lastTime = 0
   let lastWindX = NaN, lastWindZ = NaN
   let lastDamp = NaN
+  // The effect's own cooling or rain, and what the weather last wrote over it.
+  let baseDamp = 0, sentDamp = NaN
+  const dampKey = effectKind === 'area' ? 'rain' : effectKind === 'lava' || effectKind === 'metalwork' ? 'cooling' : null
   const patch = {}
 
   function writeSignal(signals, key, value) {
@@ -254,18 +262,20 @@ export function createFireModule({
     const damp = hasDampSignal
       ? Math.max(weatherState.rain ?? 0, weatherState.wetness ?? 0, weatherState.snow ?? 0)
       : undefined
-    if (damp !== undefined && damp > 0 && damp !== lastDamp) {
-      if (effectKind === 'area') patch.rain = damp
-      else if (effectKind === 'lava' || effectKind === 'metalwork') patch.cooling = damp
-      if (patch.rain !== undefined || patch.cooling !== undefined) {
+    let nextBaseDamp = baseDamp, nextSentDamp = sentDamp
+    if (dampKey) {
+      // Effects which report the value let the weather add to it and give it
+      // back. A value that differs from the last write was set by the host.
+      const actual = effect[dampKey]
+      const replaced = finite(actual) && actual !== sentDamp
+      if (damp > 0 && damp !== lastDamp) {
+        if (!finite(lastDamp) || replaced) nextBaseDamp = finite(actual) ? actual : 0
+        patch[dampKey] = nextSentDamp = Math.max(nextBaseDamp, damp)
         nextLastDamp = damp
         changed = true
-      }
-    } else if ((damp === 0 || damp === undefined) && finite(lastDamp)) {
-      if (effectKind === 'area') patch.rain = 0
-      else if (effectKind === 'lava' || effectKind === 'metalwork') patch.cooling = 0
-      if (patch.rain !== undefined || patch.cooling !== undefined) {
-        nextLastDamp = NaN
+      } else if (!(damp > 0) && finite(lastDamp)) {
+        patch[dampKey] = replaced ? actual : baseDamp
+        nextLastDamp = nextSentDamp = NaN
         changed = true
       }
     }
@@ -275,6 +285,8 @@ export function createFireModule({
         lastWindX = nextLastWindX
         lastWindZ = nextLastWindZ
         lastDamp = nextLastDamp
+        baseDamp = nextBaseDamp
+        sentDamp = nextSentDamp
       } finally {
         delete patch.wind
         delete patch.rain
