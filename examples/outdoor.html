@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FireyJS · Outdoor fires</title>
+  <link rel="icon" href="data:,">
+  <style>
+    *{box-sizing:border-box}
+    [hidden]{display:none}
+    body{margin:0;color:#f8e9d8;background:#080e18;font:14px system-ui}
+    canvas{display:block;width:100vw;height:100dvh}
+    header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 4vw}
+    header{top:0;background:linear-gradient(#050912cf,transparent)}
+    footer{bottom:0;background:linear-gradient(transparent,#050912)}
+    .source{display:flex;align-items:center;gap:7px;font-weight:600;color:#ffad66;text-decoration:none}
+    .source:hover{text-decoration:underline;text-underline-offset:4px}
+    :focus-visible{outline:2px solid #ffad66;outline-offset:2px}
+    button,select{background:#121927;color:inherit;padding:9px 14px;border:1px solid #ffffff3d;border-radius:6px;cursor:pointer;font:inherit}
+    input{accent-color:#ff964b;vertical-align:middle}
+    output{font-variant-numeric:tabular-nums;min-width:5em}
+    #clock{flex:1}
+    #cost{margin-left:auto;color:#c3ccdc;font-size:12px}
+    @media(max-width:680px){#cost{display:none}header,footer{gap:7px;padding:12px}body{font-size:12px}select,button{padding:7px}#clock{min-width:36vw}}
+  </style>
+  <script type="module" crossorigin src="../assets/outdoor-C70TR7Rf.js"></script>
+  <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="../assets/three.core-BkCwB-2w.js">
+  <link rel="modulepreload" crossorigin href="../assets/preload-helper-HclGiUj8.js">
+  <link rel="modulepreload" crossorigin href="../assets/shader-Rn_0TtUY.js">
+  <link rel="modulepreload" crossorigin href="../assets/hearths-HKjobvld.js">
+  <link rel="modulepreload" crossorigin href="../assets/three.module-lGqNQu4f.js">
+  <link rel="modulepreload" crossorigin href="../assets/presets-CMpMYTkj.js">
+  <link rel="modulepreload" crossorigin href="../assets/particles-DzA01xLX.js">
+  <link rel="modulepreload" crossorigin href="../assets/fire-D-onSgQ5.js">
+  <link rel="modulepreload" crossorigin href="../assets/ignition-UTxzQPfF.js">
+</head>
+<body>
+  <header>
+    <a class="source" href="https://github.com/maxliebscher/FireyJS" title="FireyJS on GitHub" aria-label="FireyJS on GitHub">FireyJS<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M9 21c-4.4 1.4-4.4-2.2-6.2-2.7M15.2 22v-3.5c0-1 .1-1.6-.5-2.3 3.3-.4 6.6-1.7 6.6-7.3 0-1.6-.5-2.8-1.4-3.8.2-.6.5-2.1-.2-3.8 0 0-1.2-.4-4 1.5a15 15 0 0 0-7.4 0C5.5.9 4.3 1.3 4.3 1.3c-.7 1.7-.4 3.2-.2 3.8-.9 1-1.4 2.2-1.4 3.8 0 5.6 3.3 6.9 6.6 7.3-.6.7-.5 1.3-.5 2.3V22"/></svg></a>
+    <select id="preset" aria-label="Outdoor scene"></select>
+    <select id="view" aria-label="Camera"><option>Eye level</option><option>Close</option><option>Distant</option></select>
+    <label><input id="far" type="checkbox"> Far model</label>
+    <label><input id="haze" type="checkbox"> Heat haze</label>
+    <span id="cost">Preparing fire…</span>
+  </header>
+  <footer>
+    <button id="play">Pause</button>
+    <input id="clock" aria-label="Seconds" type="range" min="0" max="22" step=".001">
+    <output id="time"></output>
+    <label>Wind <input id="wind" type="range" min="-6" max="6" step=".1" value="1.2"></label>
+  </footer>
+</body>
+</html>
