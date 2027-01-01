@@ -84,6 +84,10 @@ svg.icon {width:1.47em;height:1.47em;display:block;flex-shrink:0;pointer-events:
 #play:active {transform:scale(.976)}
 #selector{container-type:inline-size;grid-area:switch;min-width:0;align-self:start;margin-top:1px}
 #title {font-size:1.04em;line-height:1.1;letter-spacing:-.02em;color:#ffbe61;font-weight:600;display:flex;align-items:center;margin:0 0 calc(4*var(--unit)) 5px;text-shadow:0 1px 1px #000,0 -1px 1px #945522}
+#title a{display:flex;align-items:center;gap:.36em;margin-right:.6em;color:inherit;text-decoration:none;border-radius:3px;pointer-events:auto}
+#title a:hover{color:#ffe0ac}
+#title a:focus-visible{outline:2px solid #ffc95e;outline-offset:2px}
+#title a .icon{width:.95em;height:.95em}
 #title small{order:2;font-weight:650;font-size:.61em;color:#d2ae7b;letter-spacing:.15em;margin-right:.55em;text-transform:uppercase;text-shadow:0 1px 2px #0e0904,0 -1px 1px #2b1907}
 #title:after{content:"";flex:1;margin:2px 10px 0 11px;height:7px;box-shadow:inset 0 1px 1px #000,inset 0 -1px 1px #ffdead80;background:linear-gradient(180deg,#0f0b09 7%,transparent 42%,#0007 92%),linear-gradient(90deg,var(--pilot),var(--ignition) max(0%,calc(var(--charge,74%) - 6%)),#15110f var(--charge,74%));mask:repeating-linear-gradient(104deg,#000 0 3px,transparent 3px 6px)}
 @container (max-width:175px){#title small{display:none}}
@@ -92,7 +96,7 @@ svg.icon {width:1.47em;height:1.47em;display:block;flex-shrink:0;pointer-events:
 .arrow {width:calc(35*var(--unit));height:100%;flex-shrink:0}
 .arrow .icon {width:1.27em}
 .arrow:hover {color:#ffcb78}
-#scene {flex:1;min-width:0;justify-content:flex-start;padding:calc(3*var(--unit)) calc(8*var(--unit));height:100%;gap:calc(10*var(--unit));text-align:left;border-right:1px solid #573f28;border-left:1px solid #18100b;box-shadow:inset 1px 0 #825c3d66,1px 0 #120a04}
+#scene {flex:1;min-width:0;justify-content:flex-start;padding:calc(3*var(--unit)) calc(8*var(--unit));height:100%;gap:calc(10*var(--unit));text-align:left;border-left:1px solid #18100b;box-shadow:inset 1px 0 #825c3d66}
 .preview {background-image:url('./gallery.webp');background-repeat:no-repeat;background-size:400% 800%;background-color:#1d1714;display:block;flex-shrink:0}
 #scene .preview {width:31%;flex-shrink:1;min-width:28px;height:100%;border-radius:calc(6*var(--unit));box-shadow:inset 0 0 1px 1px #000e,0 1px 1px #c5966b6b}
 #scene small:before{content:"";display:inline-block;width:10px;height:7px;background:radial-gradient(currentColor 1.24px,transparent 1.51px) 0 0/3.5px 3.5px;margin-right:.46em;vertical-align:.12em}

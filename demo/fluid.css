@@ -16,7 +16,8 @@
   clip-path:var(--shell);
   font-size:.91rem;
 }
-.flow strong {color:var(--amber);margin-right:.45em}
+.flow .source {display:flex;align-items:center;gap:.4em;font-weight:600;text-transform:none;color:var(--amber);margin-right:.45em}
+.flow .source .icon {width:1.1em;height:1.1em}
 .flow a,.flow button {
   text-transform:capitalize;
   text-decoration:none;

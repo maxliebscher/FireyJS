@@ -13,18 +13,20 @@
     header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 4vw}
     header{top:0;background:linear-gradient(#050912cf,transparent)}
     footer{bottom:0;background:linear-gradient(transparent,#050912)}
-    strong{letter-spacing:.15em;font-size:12px;color:#ffad66}
+    .source{display:flex;align-items:center;gap:7px;font-weight:600;color:#ffad66;text-decoration:none}
+    .source:hover{text-decoration:underline;text-underline-offset:4px}
+    :focus-visible{outline:2px solid #ffad66;outline-offset:2px}
     button,select{background:#121927;color:inherit;padding:9px 14px;border:1px solid #ffffff3d;border-radius:6px;cursor:pointer;font:inherit}
     input{accent-color:#ff964b;vertical-align:middle}
     output{font-variant-numeric:tabular-nums;min-width:5em}
     #clock{flex:1}
     #cost{margin-left:auto;color:#c3ccdc;font-size:12px}
-    @media(max-width:680px){#cost,strong{display:none}header,footer{gap:7px;padding:12px}body{font-size:12px}select,button{padding:7px}#clock{min-width:36vw}}
+    @media(max-width:680px){#cost{display:none}header,footer{gap:7px;padding:12px}body{font-size:12px}select,button{padding:7px}#clock{min-width:36vw}}
   </style>
 </head>
 <body>
   <header>
-    <strong>FIREYJS</strong>
+    <a class="source" href="https://github.com/maxliebscher/FireyJS" title="FireyJS on GitHub" aria-label="FireyJS on GitHub">FireyJS<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M9 21c-4.4 1.4-4.4-2.2-6.2-2.7M15.2 22v-3.5c0-1 .1-1.6-.5-2.3 3.3-.4 6.6-1.7 6.6-7.3 0-1.6-.5-2.8-1.4-3.8.2-.6.5-2.1-.2-3.8 0 0-1.2-.4-4 1.5a15 15 0 0 0-7.4 0C5.5.9 4.3 1.3 4.3 1.3c-.7 1.7-.4 3.2-.2 3.8-.9 1-1.4 2.2-1.4 3.8 0 5.6 3.3 6.9 6.6 7.3-.6.7-.5 1.3-.5 2.3V22"/></svg></a>
     <select id="preset" aria-label="Outdoor scene"></select>
     <select id="view" aria-label="Camera"><option>Eye level</option><option>Close</option><option>Distant</option></select>
     <label><input id="far" type="checkbox"> Far model</label>

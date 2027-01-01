@@ -6,13 +6,14 @@ import {asphalt,flakes,lightRig} from './fluid-light.js'
 import {createFluidFire,dt,fluidLevels} from '../src/fluid.js'
 import {createFluidView} from '../src/fluid-view.js'
 import {coupe,cottage,grove,oak,batchTrim} from './fluid-hosts.js'
+import {icon} from './icons.js'
 
 export async function launch(){
   const params=new URLSearchParams(location.search)
   const id=['vehicle','house','tree'].includes(params.get('fluid'))?params.get('fluid'):'vehicle'
   const quality=Object.hasOwn(fluidLevels,params.get('quality'))?params.get('quality'):'low'
   const r=new T.WebGLRenderer({preserveDrawingBuffer:params.has('manual')})
-  document.body.innerHTML='<nav class="flow"><strong>FireyJS</strong></nav>'
+  document.body.innerHTML='<nav class="flow"><a class="source" href="https://github.com/maxliebscher/FireyJS" title="FireyJS on GitHub" aria-label="FireyJS on GitHub">FireyJS'+icon('github')+'</a></nav>'
   document.body.append(r.domElement)
   const nav=document.querySelector('nav')
   for(const key of ['vehicle','house','tree','low','medium','high','lab']){
