@@ -280,15 +280,15 @@ export function mountLab(api) {
         <div id="deck">
           ${iconButton('play','pause','Pause')}
           <div id="selector">
-            <h1 id="title">FireyJS <small>${t('Feuerlabor','Fire lab')}</small></h1>
+            <h1 id="title"><a href="https://github.com/maxliebscher/FireyJS" title="FireyJS on GitHub" aria-label="FireyJS on GitHub">FireyJS${icon('github')}</a> <small>${t('Feuerlabor','Fire lab')}</small></h1>
             <div id="browse">
               ${iconButton('prev','left',t('Vorige Szene','Previous scene')+'  ·  ←','arrow')}
+              ${iconButton('next','right',t('Nächste Szene','Next scene')+'  ·  →','arrow')}
               <button id="scene" aria-expanded="false" aria-controls="drawer" title="${t('Alle Szenen','Scene gallery')}  ·  G">
                 ${preview(pos)}
                 <span><strong class="${label.length>10?'long':''}">${label}</strong>
                 <small>${pad(pos+1)} / ${catalog.length}</small></span>
               </button>
-              ${iconButton('next','right',t('Nächste Szene','Next scene')+'  ·  →','arrow')}
             </div>
           </div>
           <div id="sliders">
