@@ -1,4 +1,4 @@
-# FireyJS API · 0.2.0
+# FireyJS API
 
 All public factories are named ES module exports. The table lists the smaller import paths. Nothing starts a render loop or opens an audio device on import.
 
@@ -76,7 +76,7 @@ With this input the shader integrates from the volume entry to the nearer of the
 
 Open `examples/outdoor.html` in the development server. Choose a scene, scrub to pause or use `?preset=arrow&t=1.24` to frame the impact. The clearing combines a bonfire, a brazier and drifting ash. The example uses balanced quality. Add `&clean` to hide the controls on a paused shot, `&view=close` or `&view=distant` for another camera, and `&quality=preview` for software rendering. The drawing buffer is capped at 960 × 640 in preview, 1920 × 1280 in balanced and 3840 × 2560 in high. The counters include the environment, shadows and any transmission pass.
 
-The example enables soft PCF shadows on the first fire only, using a 256-pixel cube face. The largest stones and trunks cast shadows. Small stone contacts are baked into the procedural ground. The star field, woodland, camera and glow sprites belong to the example. In a host, enable the renderer shadow map and set `effect.light.castShadow` and your receivers explicitly. The light range and intensity have increased since the first outdoor pass. The detailed shed adds a second, dim light for bounce under the eaves. Smoke shading estimates the warm underside from the source power and parcel age. It does not sample the scene shadow map.
+The example enables soft PCF shadows on the first fire only, using a 256-pixel cube face. The largest stones and trunks cast shadows. Small stone contacts are baked into the procedural ground. The star field, woodland, camera and glow sprites belong to the example. In a host, enable the renderer shadow map and set `effect.light.castShadow` and your receivers explicitly. The detailed shed adds a second, dim light for bounce under the eaves. Smoke shading estimates the warm underside from the source power and parcel age. It does not sample the scene shadow map.
 
 ```js
 import { createOutdoorFire } from 'fireyjs/outdoor'
@@ -112,19 +112,19 @@ Choose `quality` from `preview`, `balanced` (default) and `high`. Set `far: true
 
 #### Outdoor costs
 
-Measured on Linux x86-64, AMD EPYC 9V74, Chromium 156 with ANGLE SwiftShader, Three.js 0.185.1 and antialiased WebGL 2. At 1.7 m eye height, `?preset=night&t=10.456&clean` submitted 633,052 triangles in 66 draws at 1280 × 720. At 864 × 486, preview submitted 409,396 in 66 draws, the far model 128,628 in 25, and balanced with haze 1,131,526 in 110. These include the clearing. Each point shadow can submit its casters in six directions.
+With antialiased WebGL 2 and Three.js 0.185.1, the [night clearing](https://maxliebscher.github.io/FireyJS/examples/outdoor.html?preset=night&t=10.456&clean) at 1.7 m eye height submitted 633,052 triangles in 66 draws at 1280 × 720. At 864 × 486, preview submitted 409,396 triangles in 66 draws, the far model 128,628 in 25, and balanced with haze 1,131,526 in 110. These counts include the clearing. Each point shadow can submit its casters in six directions.
 
-The table isolates each effect at 180 × 180 without shadows or haze. We subtracted the ground plane's two triangles and single draw. The camera was 3 m away in Z (4.8 m for the shed). We used seed 6138 and wind [2,0] at 2.1 s, except for the arrow at 1.2 s and bonfire at 10 s. Counts vary with particle visibility. Build is the median of three wall-clock measurements around the awaited factory, disposing between runs. It includes CPU geometry and procedural maps. Shader compilation, first upload and rendering happen later. These measurements do not predict frame rate on a GPU.
+The table isolates each effect at 180 × 180 without shadows, haze or the ground plane. The camera was 3 m away in Z (4.8 m for the shed). The scene used seed 6138 and wind `[2, 0]` at 2.1 s, except for the arrow at 1.2 s and bonfire at 10 s. Counts vary with particle visibility.
 
-| Effect | Balanced triangles | Draws | Build ms | Far triangles | Draws | Build ms |
-|---|---:|---:|---:|---:|---:|---:|
-| Torch | 18,542 | 8 | 189.7 | 56 | 2 | 87.6 |
-| Brazier | 128,540 | 13 | 175.3 | 896 | 4 | 80.5 |
-| Bonfire | 128,206 | 12 | 136.5 | 644 | 3 | 43.8 |
-| Arrow | 452 | 9 | 49.4 | 128 | 5 | 52.3 |
-| Thatch | 47,956 | 12 | 105.7 | 4,264 | 10 | 56.6 |
-| Embers | 116,288 | 12 | 149.7 | 678 | 4 | 1.6 |
-| Charcoal | 115,830 | 10 | 130.0 | 612 | 2 | 1.2 |
+| Effect | Balanced triangles | Balanced draws | Far triangles | Far draws |
+| --- | ---: | ---: | ---: | ---: |
+| Torch | 18,542 | 8 | 56 | 2 |
+| Brazier | 128,540 | 13 | 896 | 4 |
+| Bonfire | 128,206 | 12 | 644 | 3 |
+| Arrow | 452 | 9 | 128 | 5 |
+| Thatch | 47,956 | 12 | 4,264 | 10 |
+| Embers | 116,288 | 12 | 678 | 4 |
+| Charcoal | 115,830 | 10 | 612 | 2 |
 
 Wood ports with `coldStart: true` preheat for 66 ms and build to full power over the first 0.69 s. The fixture bed starts glowing before the flame rises. Early smoke parcels stretch along the draft and cannot predate ignition.
 
@@ -241,7 +241,7 @@ Supply `charThreshold` as a grid or a sampler of normalized damage levels to rec
 
 `createAshFlow({ renderer, path, ground, width, duration, sceneDepth })` follows an ordered array of at least two distinct XYZ points. Supply `ground(x,z)` for terrain contact. Default width is 9 m and duration is 8 s, with a dissipation tail. `state.front` is the current position and `state.progress` is normalized distance along the path. Set `wind` and `smoke` to control the entrained plume. Ground flow follows the authored route. The optional opaque `sceneDepth` texture clips the ash volume and fades dust at solid contacts. The host owns that texture. After `update(t)`, `shadowAt(x,y,z)` returns a local shadow factor from 0 (unshaded) to 1. The factor fades as the current dissipates. The lab uses it to darken terrain vertices beneath the moving plume.
 
-## FeldenEngine
+## Host adapter
 
 ```js
 import { createFireFixture, createFireModule } from 'fireyjs'
@@ -347,7 +347,7 @@ Supply points sampled on the host in its local frame. Their world positions are 
 
 The fixed step is 1/30 s. Each update runs all elapsed steps. Clamp long pauses in the application if real time can slip. A semi-Lagrangian backtrace predicts velocity and three scalars. A reverse sample corrects scalar transport with MacCormack and clamps it to the eight original donor cells. Curl confinement, buoyancy, drag, wind and source agitation act before projection. A half-grid solve on each axis keeps pressure between steps. Divergence is averaged over eight fine cells and rescaled for the coarse spacing. The coarse pressure is interpolated back and relaxed twice at full resolution. Projection blocks inward velocity on solid faces.
 
-The raster solver keeps z slices in rectangular sheets for simultaneous velocity, gas and two coordinate outputs in one draw. Per-layer rendering would require up to 160 draw submissions per full pass. No layer-versus-atlas speed comparison was made. Integer neighbours use texelFetch and interpolation uses two explicit LOD-zero samples. A native 3D texture stores periodic curl detail. The coordinate fields travel with the flow, resetting alternately every twelve ticks when their blend weight is zero. The reaction consumes fuel, heats gas and produces soot. Cooling and soot decay continue above the source. This collocated grid is dissipative. Advection and projection are approximate and do not guarantee global mass conservation. Thin diagonal barriers and under-resolved vents need inspection.
+The raster solver keeps z slices in rectangular sheets for simultaneous velocity, gas and two coordinate outputs in one draw. Per-layer rendering would require up to 160 draw submissions per full pass. Integer neighbours use texelFetch and interpolation uses two explicit LOD-zero samples. A native 3D texture stores periodic curl detail. The coordinate fields travel with the flow, resetting alternately every twelve ticks when their blend weight is zero. The reaction consumes fuel, heats gas and produces soot. Cooling and soot decay continue above the source. This collocated grid is dissipative. Advection and projection are approximate and do not guarantee global mass conservation. Thin diagonal barriers and under-resolved vents need inspection.
 
 `reset()` clears history. Live `seek(seconds)` replays from zero for backwards jumps. Repeatability assumes the same device, seed, unchanged inputs and renderer state. For scrubbing or repeated shots, bake offline from the current state.
 
@@ -370,7 +370,7 @@ Two optional view controls affect shading only. Pass `smokeHeight` to `createFlu
 
 The solver option `ignitionDuration` sets the initial spread time in seconds. Zero (default) starts all vents together. The vehicle, house and tree use 1.54, 1.04 and 0.48 seconds respectively. A positive duration delays fuel and jet momentum in seeded patches across each opening. Crosswise shear and extra cooling aloft weaken the starting vortex during that interval. This runs inside the existing reaction pass. A rewind starts the same sequence again. This global startup interval is independent of later mesh ignition.
 
-The march samples a broad curl field and adds a finer octave at the edges, using the same two transported maps. The fine octave costs two additional 3D reads where active. Dilute smoke gets more displacement than the hot core. The light pass attenuates incident firelight and skylight separately. There is no new render target or pass.
+The march samples a broad curl field and adds a finer octave at the edges, using the same two transported maps. The fine octave costs two additional 3D reads where active. Dilute smoke gets more displacement than the hot core. The light pass attenuates incident firelight and skylight separately. Both use the same render target and pass.
 
 ### Startup diagnostics
 
@@ -399,18 +399,6 @@ Clip sizes exclude four bytes of light per frame and metadata. Playback uses a s
 
 ### Software checks
 
-The benchmark readout was checked with Chromium on ANGLE Mesa llvmpipe (LLVM 19.1.7), a shared CPU after the captures finished. At 320 × 240, low grid, `&bench=3`, one run measured 670.0 ms/frame for the vehicle, 528.8 for the house and 496.8 for the tree. These short wall times verify the measurement path only. At 320 × 240 with high, manual mode and compile diagnostics, the three pages reached ready in 5.10, 3.37 and 2.19 seconds respectively on llvmpipe. These measurements include setup and shader cache effects. The owner measured 5.56 ms/frame at 1280 × 720 on high with a laptop RTX 3080 and D3D11 before the rendering changes. To check the revised 11 ms target use `?fluid=vehicle&quality=high&width=1280&height=720&bench` and repeat for house and tree. The new hardware timings and startup latency are unmeasured.
-
-The earlier high startup check used the built lab, Chromium with ANGLE Vulkan SwiftShader (Subzero), 320 × 240, `&compile&manual` and a shared cloud CPU. KHR_parallel_shader_compile was unavailable. The table shows one run with synchronous link checks. Ready time includes navigation, setup, allocating and clearing targets, and submitting the first view. Another render ran concurrently.
-
-| Study | Programs observed | March link ms | Slowest link ms | Navigation to ready s |
-| --- | ---: | ---: | ---: | ---: |
-| Vehicle | 29 | 20.4 | 200.5 | 19.89 |
-| House | 24 | 25.2 | 131.1 | 11.10 |
-| Tree | 23 | 15.5 | 128.7 | 16.26 |
-
-A separate pass at the same viewport used the three high URLs above with automatic playback and no diagnostics. From navigation start to the ready attribute, Chromium reported 3.98 s for the vehicle, 6.13 s for the house and 5.38 s for the tree. The observation came from a page mutation observer. Neither test runs the Windows D3D11 compiler.
-
 For a short software cost check, use `?fluid=vehicle&quality=low&manual&width=320&height=240`. In the browser console, run the snippet once after the page is ready. This reduced check forces completion after every frame and measures the early plume. The lab benchmark above is preferable for hardware measurements.
 
 ```js
@@ -426,11 +414,3 @@ for (let i = 0; i < 4; i++) {
 }
 console.log(times.slice(1))
 ```
-
-| Vehicle grid | Three synchronized wall times, ms | Median, ms |
-| --- | --- | ---: |
-| Low | 7798, 7232, 8383 | 7798 |
-| Medium | 10816, 9018, 7870 | 9018 |
-| High | 26839, 23623, 25096 | 25096 |
-
-These measurements include shadows, reflection, scene rendering, the solver, the volume and a blocking read on SwiftShader during other capture work. The CPU was shared and the sample is small. They cannot establish GPU performance. The revised 11 ms high target on RTX 3080 laptop hardware, D3D11 startup, mature-fire frame cost, hardware timer results, peak memory and bake throughput are unverified.

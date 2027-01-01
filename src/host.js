@@ -1,4 +1,4 @@
-// FeldenEngine ModuleHost adapter. Effects keep their renderer and clocks;
+// ModuleHost adapter. Effects keep their renderer and clocks;
 // the host supplies only absolute time, weather signals, and view callbacks.
 
 const finite = value => typeof value === 'number' && Number.isFinite(value)
@@ -61,7 +61,7 @@ function readFireWeatherInto(signals, out, windValue, includeWaterLevel) {
 }
 
 /**
- * Read the FeldenEngine weather blackboard in FireyJS coordinates.
+ * Read the host weather signals in FireyJS coordinates.
  * `windDir` accepts a world vector (`x/z`, `x/y`, or array) or a radian angle.
  * Wind has unit magnitude when a direction is supplied without windSpeed.
  * Water level is omitted unless explicitly opted in because the engine's
@@ -178,7 +178,7 @@ function addToScene(scene, effect) {
 }
 
 /**
- * Wrap an already-created FireyJS effect as a synchronous FeldenEngine module.
+ * Wrap an already-created FireyJS effect as a synchronous host module.
  * The effect receives absolute seconds from the host context's `time`, then
  * `signals.time` as fallback; no renderer or requestAnimationFrame loop is
  * created here. Supported weather writes are
