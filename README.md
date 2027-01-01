@@ -36,11 +36,11 @@
 
 **[Head down the valley](https://maxliebscher.github.io/FireyJS/?scene=ash&t=2.56&az=1.054&el=.193&zoom=.98&pan=.06&play).** Pick a tree just ahead of the ash. The low front reaches it first. Above the tree line, the cloud keeps rising as the ground disappears. Drag to orbit, or pause with **Space** and look back towards the crater.
 
-FireyJS is a collection of real-time effects, fixtures and material models for Three.js and FeldenEngine. Use a single flame in your scene, fit a plume to your own nozzle or give fire a patch of ground to spread across. Your application owns the camera, renderer and clock.
+FireyJS is a collection of real-time effects, fixtures and material models for Three.js. Use a single flame in your scene, fit a plume to your own nozzle or give fire a patch of ground to spread across. Your application owns the camera, renderer and clock.
 
 ## Outdoor fires
 
-[Open the night clearing](https://maxliebscher.github.io/FireyJS/examples/outdoor.html) · [Typed API and capture timing](docs/rendering.md#outdoor-fires)
+[Open the night clearing](https://maxliebscher.github.io/FireyJS/examples/outdoor.html) · [Typed API and draw counts](docs/rendering.md#outdoor-fires)
 
 [![Bonfire, brazier and drifting embers in the moonlit clearing](docs/media/outdoor-clearing.webp)](https://maxliebscher.github.io/FireyJS/examples/outdoor.html?t=10.456)
 
@@ -49,7 +49,7 @@ FireyJS is a collection of real-time effects, fixtures and material models for T
   <a href="https://maxliebscher.github.io/FireyJS/examples/outdoor.html?preset=arrow&amp;t=.941"><img src="docs/media/outdoor-arrow.webp" width="49%" alt="A burning arrow descending past conifers"></a>
 </p>
 
-[All seven presets at three distances](docs/media/outdoor.webp) · [Visual review](docs/design.md#outdoor-visual-review)
+[All seven presets at three distances](docs/media/outdoor.webp) · [Outdoor fires](docs/design.md#outdoor-fires)
 
 Scrub the timeline to follow a burning arrow into the ground, watch a roof catch or see two log supports collapse. Compare the far models from the same camera and switch heat haze on over the detailed fires.
 
@@ -216,7 +216,7 @@ For a flame without the bowl, [run a single emitter](https://maxliebscher.github
 
 For smoke without a fire, `fireyjs/chimney` serves whole roofscapes and `fireyjs/stack` draws the long plumes of ships and factories.
 
-The [API guide](docs/rendering.md) covers the render loop, optional depth clipping, thermal history, spreading fire, stereo audio and the FeldenEngine adapter. The [rendering notes](docs/design.md) explain how the fire moves, how ash meets the terrain and where the models simplify the physics.
+The [API guide](docs/rendering.md) covers the render loop, optional depth clipping, thermal history, spreading fire, stereo audio and the host adapter. The [rendering notes](docs/design.md) explain how the fire moves, how ash meets the terrain and where the models simplify the physics.
 
 ## Development
 
@@ -224,7 +224,7 @@ Build the lab before running browser checks. The browser scripts use Playwright 
 
 | Command | Result |
 | --- | --- |
-| `npm test` | Run the Node tests. Two extra integration tests run when the sibling FeldenEngine checkout is available. |
+| `npm test` | Run the Node tests. |
 | `npm run build` | Build the lab and minimal example with relative asset URLs. |
 | `npm run test:browser` · `npm run test:webgpu` | Check all 32 scenes, cold starts, controls, timing and cleanup in Chromium. |
 | `npm run gallery` | Capture the scene dial, 14 palette previews and the clickable gallery. |
