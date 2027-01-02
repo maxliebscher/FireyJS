@@ -3,8 +3,11 @@
   "version": "0.2.0",
   "description": "Procedural fire, embers, smoke, burn fronts, molten surfaces and thermal materials for Three.js.",
   "license": "MIT",
-  "type": "module",
   "repository": { "type": "git", "url": "git+https://github.com/maxliebscher/FireyJS.git" },
+  "bugs": {
+    "url": "https://github.com/maxliebscher/FireyJS/issues"
+  },
+  "type": "module",
   "homepage": "https://maxliebscher.github.io/FireyJS/",
   "sideEffects": false,
   "keywords": ["three", "threejs", "fire", "smoke", "lava", "webgpu", "webgl2"],
@@ -46,5 +49,8 @@
     "playwright": "1.62.1",
     "three": "0.185.1",
     "vite": "8.2.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
