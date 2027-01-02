@@ -20,7 +20,7 @@ await mkdir(resolve(stage,'docs'))
 for(const path of ['LICENSE','docs/design.md','docs/rendering.md'])await copyFile(path,resolve(stage,path))
 const source=await readFile('README.md','utf8')
 const quick=source.slice(source.indexOf('## Quick start'),source.indexOf('## Development'))
-  .replaceAll('](examples/minimal.js)','](https://github.com/maxliebscher/FireyJS/blob/main/examples/minimal.js)')
+  .replaceAll('](https://github.com/maxliebscher/FireyJS/blob/main/docs/','](docs/')
 assert.ok(quick.includes('createFireFixture'))
 const readme=['# FireyJS',pkg.description,quick.trim(),
   '[Rendering notes and references](docs/design.md) · [MIT](LICENSE)',
@@ -38,7 +38,7 @@ assert.ok(packed.files.some(({path})=>path==='docs/rendering.md'))
 // The remaining links must resolve inside the installed archive.
 const online=new Set([pkg.homepage+packed.filename,pkg.homepage+'examples/minimal.html',
   'https://github.com/maxliebscher/FireyJS/blob/main/examples/minimal.js'])
-assert.ok(quick.includes('npm install three@'+pkg.devDependencies.three+' '+pkg.homepage+packed.filename))
+assert.ok(quick.includes('npm install '+pkg.name+' three'))
 for(const [,target] of readme.matchAll(/\]\(([^)#]+)\)/g)){
   assert.ok(online.has(target)||packed.files.some(({path})=>path===target),target)
 }
